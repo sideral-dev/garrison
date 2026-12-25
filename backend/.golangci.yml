@@ -1,0 +1,243 @@
+# golangci-lint v2. Run with `make lint`. Weakening this file needs operator approval.
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+  modules-download-mode: readonly
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+formatters:
+  enable:
+    - gofumpt
+    - gci
+  settings:
+    gofumpt:
+      extra:
+        group-params: true
+        clothe-returns: true
+    gci:
+      sections:
+        - standard
+        - default
+        - prefix(github.com/gjpin/garrison)
+  exclusions:
+    generated: strict
+    paths:
+      - internal/gen
+
+linters:
+  default: none
+  enable:
+    # correctness
+    - errcheck
+    - govet
+    - staticcheck
+    - ineffassign
+    - unused
+    - exhaustive
+    - errorlint
+    - nilerr
+    - nilnesserr
+    - nilnil
+    - bodyclose
+    - sqlclosecheck
+    - rowserrcheck
+    - contextcheck
+    - noctx
+    - containedctx
+    - fatcontext
+    - durationcheck
+    - makezero
+    - musttag
+    - errchkjson
+    - recvcheck
+    - reassign
+    - copyloopvar
+    # security
+    - gosec
+    # telemetry
+    - spancheck
+    - sloglint
+    # architecture and house rules
+    - depguard
+    - forbidigo
+    - gochecknoinits
+    - nolintlint
+    # tests
+    - usetesting
+    - thelper
+    - tparallel
+    # style that prevents bugs or noise
+    - gocritic
+    - revive
+    - errname
+    - unconvert
+    - unparam
+    - misspell
+    - intrange
+    - perfsprint
+    - prealloc
+    - modernize
+  settings:
+    errcheck:
+      check-type-assertions: true
+      # `_ = f()` and `x, _ := f()` drop an error as surely as an unchecked call does.
+      # Every error is returned, joined, logged or reported to the test. The default
+      # exclusions stay: writes to bytes.Buffer, strings.Builder and hash.Hash, which are
+      # documented never to fail.
+      check-blank: true
+    exhaustive:
+      default-signifies-exhaustive: false
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+        - shadow
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+      allow-unused: false
+    sloglint:
+      attr-only: true
+      context: scope
+      static-msg: true
+      no-global: all
+      key-naming-case: snake
+    spancheck:
+      checks:
+        - end
+        - record-error
+        - set-status
+    gocritic:
+      enabled-tags:
+        - diagnostic
+        - performance
+        - style
+      disabled-checks:
+        - hugeParam # configuration and request structs are passed by value on purpose
+    revive:
+      rules:
+        - name: blank-imports
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: dot-imports
+        - name: error-return
+        - name: error-strings
+        - name: error-naming
+        - name: exported
+        - name: increment-decrement
+        - name: var-naming
+        - name: package-comments
+        - name: range
+        - name: receiver-naming
+        - name: time-naming
+        - name: unexported-return
+        - name: indent-error-flow
+        - name: errorf
+        - name: empty-block
+        - name: superfluous-else
+        - name: unused-parameter
+        - name: unreachable-code
+        - name: redefines-builtin-id
+        - name: defer
+        - name: early-return
+        - name: use-any
+    # musttag knows only encoding/json by default.
+    musttag:
+      functions:
+        - name: encoding/json/v2.Marshal
+          tag: json
+          arg-pos: 0
+        - name: encoding/json/v2.MarshalWrite
+          tag: json
+          arg-pos: 1
+        - name: encoding/json/v2.MarshalEncode
+          tag: json
+          arg-pos: 1
+        - name: encoding/json/v2.Unmarshal
+          tag: json
+          arg-pos: 1
+        - name: encoding/json/v2.UnmarshalRead
+          tag: json
+          arg-pos: 1
+        - name: encoding/json/v2.UnmarshalDecode
+          tag: json
+          arg-pos: 1
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^time\.(Now|Since|Until)$
+          msg: take a clock.Clock (internal/platform/clock) so tests control time
+        - pattern: ^os\.(Getenv|LookupEnv|Environ|Setenv)$
+          msg: settings are read once, in internal/platform/config
+        - pattern: ^(fmt\.Print(f|ln)?|print|println)$
+          msg: log through the injected *slog.Logger
+        - pattern: ^http\.(Get|Head|Post|PostForm|DefaultClient|DefaultTransport)$
+          msg: use an http.Client with a timeout and tracing
+        - pattern: ^reflect\.DeepEqual$
+          msg: use github.com/google/go-cmp/cmp (cmp.Diff / cmp.Equal) instead of reflect.DeepEqual
+    depguard:
+      rules:
+        everywhere:
+          list-mode: lax
+          deny:
+            - pkg: github.com/pkg/errors
+              desc: use the standard errors package
+            - pkg: io/ioutil
+              desc: use io and os
+            - pkg: log$
+              desc: use log/slog
+            - pkg: math/rand$
+              desc: use crypto/rand for anything security related, math/rand/v2 otherwise
+            - pkg: github.com/redis
+              desc: Valkey, not Redis. Use github.com/valkey-io/valkey-go
+            - pkg: github.com/go-redis
+              desc: Valkey, not Redis. Use github.com/valkey-io/valkey-go
+            - pkg: github.com/stretchr/testify
+              desc: use the standard testing package
+            - pkg: github.com/google/uuid
+              desc: use the standard uuid package
+            - pkg: encoding/json$
+              desc: use encoding/json/v2 (make modern-go ID=json_v2)
+            - pkg: github.com/go-json-experiment/json
+              desc: the pre-release of encoding/json/v2 and encoding/json/jsontext; use the standard library
+        # platform packages are shared plumbing: they must not know any feature.
+        platform:
+          list-mode: lax
+          files:
+            - "**/internal/platform/**"
+          deny:
+            - pkg: github.com/gjpin/garrison/backend/internal/feature
+              desc: platform packages never import a feature
+            - pkg: github.com/gjpin/garrison/backend/internal/app
+              desc: only cmd/api imports the composition root
+        # features must not reach into the composition root.
+        features:
+          list-mode: lax
+          files:
+            - "**/internal/feature/**"
+          deny:
+            - pkg: github.com/gjpin/garrison/backend/internal/app
+              desc: only cmd/api imports the composition root
+        nothing-imports-cmd:
+          list-mode: lax
+          deny:
+            - pkg: github.com/gjpin/garrison/backend/cmd
+              desc: nothing imports cmd
+  exclusions:
+    generated: strict
+    paths:
+      - internal/gen
+    rules:
+      # Tests may use fixed credentials and need no span hygiene.
+      - path: _test\.go$
+        linters:
+          - gosec
+          - spancheck
+          - errchkjson
+          - unparam
+          - prealloc

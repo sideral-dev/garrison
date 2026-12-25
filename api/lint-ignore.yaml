@@ -1,0 +1,22 @@
+# Reviewed exceptions to api/ruleset.yaml. Adding a line here needs operator approval.
+
+# Operations that are reachable without a session, on purpose.
+owasp-protection-global-safe:
+  - $.paths['/healthz'].get
+  - $.paths['/readyz'].get
+  - $.paths['/v1/auth/methods'].get
+  - $.paths['/v1/auth/oidc/start'].get
+  - $.paths['/v1/auth/oidc/callback'].get
+owasp-protection-global-unsafe:
+  - $.paths['/v1/auth/login'].post
+  - $.paths['/v1/auth/signup'].post
+  - $.paths['/v1/auth/session/exchange'].post
+
+# The only server listed is local development, which has no TLS.
+owasp-security-hosts-https-oas3:
+  - $.servers[0].url
+
+# Probes are not rate limited: the kubelet must always get an answer.
+owasp-define-error-responses-429:
+  - $.paths['/healthz'].get.responses
+  - $.paths['/readyz'].get.responses

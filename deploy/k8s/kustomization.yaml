@@ -1,0 +1,45 @@
+# Example deployment of the garrison API, static web app, Postgres and Valkey.
+# Portable: core Kubernetes APIs and Gateway API only. Check with `make k8s-check`.
+#
+# Before applying, replace:
+#   - every `base-domain.invalid` host and pin the published `ghcr.io/gjpin/garrison/{api,web}`
+#     image digests (Renovate updates them automatically after each release)
+#   - the placeholder values in the four *secret*.example.yaml files (better: create those
+#     Secrets with your secret manager and delete the example files from this list)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: garrison
+
+resources:
+  - namespace.yaml
+  - networkpolicy-default-deny.yaml
+  - backend/serviceaccount.yaml
+  - backend/configmap.yaml
+  - backend/secret.example.yaml
+  - backend/secret-migrate.example.yaml
+  - backend/deployment.yaml
+  - backend/service.yaml
+  - backend/poddisruptionbudget.yaml
+  - backend/httproute.yaml
+  - backend/networkpolicy.yaml
+  - web/serviceaccount.yaml
+  - web/deployment.yaml
+  - web/service.yaml
+  - web/poddisruptionbudget.yaml
+  - web/networkpolicy.yaml
+  - postgres/serviceaccount.yaml
+  - postgres/configmap.yaml
+  - postgres/secret.example.yaml
+  - postgres/statefulset.yaml
+  - postgres/service.yaml
+  - postgres/networkpolicy.yaml
+  - valkey/serviceaccount.yaml
+  - valkey/secret.example.yaml
+  - valkey/statefulset.yaml
+  - valkey/service.yaml
+  - valkey/networkpolicy.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: garrison
+    includeSelectors: false

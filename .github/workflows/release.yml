@@ -1,0 +1,505 @@
+# Builds, scans, signs, attests and publishes container images (GHCR) and Flutter release
+# artifacts when a GitHub Release is published. Pushes to main never publish images.
+# Manual `workflow_dispatch` runs the full build and scan pipeline without pushing or
+# uploading release assets.
+# Actions are pinned by commit SHA (Renovate updates them).
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NO_COLOR: "1"
+  # No usage data from the Flutter and Dart tools (AGENTS.md, "Network").
+  FLUTTER_SUPPRESS_ANALYTICS: "true"
+  DASH__SUPPRESS_ANALYTICS: "true"
+
+jobs:
+  api-image:
+    name: API container image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan API image and generate CycloneDX SBOM
+        run: make -C backend image-scan
+      - name: Prepare release metadata
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_FULL: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          owner=$(printf '%s' "$REPO_OWNER" | tr '[:upper:]' '[:lower:]')
+          short_sha=$(printf '%s' "$COMMIT_SHA" | cut -c1-12)
+          if [ "$EVENT_NAME" = "release" ] && [ -n "$RELEASE_TAG" ]; then
+            version="${RELEASE_TAG#v}"
+          else
+            version="0.0.0-dryrun.$short_sha"
+          fi
+          {
+            echo "image=ghcr.io/$owner/garrison/api"
+            echo "version=$version"
+            echo "short_sha=$short_sha"
+            echo "repo_url=https://github.com/$REPO_FULL"
+          } >> "$GITHUB_OUTPUT"
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'release'
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin
+      - name: Build and push multi-arch API image
+        if: github.event_name == 'release'
+        id: push
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          SHORT_SHA: ${{ steps.meta.outputs.short_sha }}
+          COMMIT_SHA: ${{ github.sha }}
+          REPO_URL: ${{ steps.meta.outputs.repo_url }}
+        run: |
+          set -eu
+          docker buildx create --name garrison-api-builder --driver docker-container --use >/dev/null
+          trap 'docker buildx rm garrison-api-builder >/dev/null 2>&1 || true' EXIT
+          docker buildx build \
+            --platform linux/amd64,linux/arm64 \
+            --file backend/Dockerfile \
+            --build-arg "VERSION=$VERSION" \
+            --build-arg "REVISION=$COMMIT_SHA" \
+            --build-arg "REPO_URL=$REPO_URL" \
+            --tag "$IMAGE:$VERSION" \
+            --tag "$IMAGE:sha-$SHORT_SHA" \
+            --metadata-file /tmp/api-image-metadata.json \
+            --push \
+            .
+          digest=$(jq -r '."containerimage.digest"' /tmp/api-image-metadata.json)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          {
+            echo "### API image"
+            echo ""
+            echo "- \`$IMAGE:$VERSION@$digest\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Install Cosign
+        if: github.event_name == 'release'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.5
+      - name: Sign API image keylessly with Cosign
+        if: github.event_name == 'release'
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
+      - name: Attest API image build provenance
+        if: github.event_name == 'release'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.meta.outputs.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - name: Attest API image CycloneDX SBOM
+        if: github.event_name == 'release'
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-name: ${{ steps.meta.outputs.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          sbom-path: backend/reports/garrison-api.sbom.cdx.json
+          push-to-registry: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-api-sbom
+          path: backend/reports/garrison-api.sbom.cdx.json
+          retention-days: 14
+
+  web-build:
+    name: Web release build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make -C frontend install
+      - run: make -C frontend build-web bundle-budget
+      - name: Archive web release bundle
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          short_sha=$(printf '%s' "$COMMIT_SHA" | cut -c1-12)
+          version="${RELEASE_TAG#v}"
+          if [ "$EVENT_NAME" != "release" ] || [ -z "$version" ]; then
+            version="0.0.0-dryrun.$short_sha"
+          fi
+          mkdir -p dist
+          tar -C frontend/build/web-release -czf "dist/garrison-web-$version.tar.gz" .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-release-dir
+          path: frontend/build/web-release/
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-web-archive
+          path: dist/garrison-web-*.tar.gz
+          retention-days: 14
+
+  web-image:
+    name: Web container image
+    needs: [web-build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-release-dir
+          path: frontend/build/web-release
+      - name: Scan web image and generate CycloneDX SBOM
+        run: make -C frontend image-scan
+      - name: Prepare release metadata
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_FULL: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          owner=$(printf '%s' "$REPO_OWNER" | tr '[:upper:]' '[:lower:]')
+          short_sha=$(printf '%s' "$COMMIT_SHA" | cut -c1-12)
+          if [ "$EVENT_NAME" = "release" ] && [ -n "$RELEASE_TAG" ]; then
+            version="${RELEASE_TAG#v}"
+          else
+            version="0.0.0-dryrun.$short_sha"
+          fi
+          {
+            echo "image=ghcr.io/$owner/garrison/web"
+            echo "version=$version"
+            echo "short_sha=$short_sha"
+            echo "repo_url=https://github.com/$REPO_FULL"
+          } >> "$GITHUB_OUTPUT"
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'release'
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin
+      - name: Build and push multi-arch web image
+        if: github.event_name == 'release'
+        id: push
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          SHORT_SHA: ${{ steps.meta.outputs.short_sha }}
+          COMMIT_SHA: ${{ github.sha }}
+          REPO_URL: ${{ steps.meta.outputs.repo_url }}
+        run: |
+          set -eu
+          docker buildx create --name garrison-web-builder --driver docker-container --use >/dev/null
+          trap 'docker buildx rm garrison-web-builder >/dev/null 2>&1 || true' EXIT
+          docker buildx build \
+            --platform linux/amd64,linux/arm64 \
+            --file frontend/Dockerfile \
+            --build-arg "VERSION=$VERSION" \
+            --build-arg "REVISION=$COMMIT_SHA" \
+            --build-arg "REPO_URL=$REPO_URL" \
+            --tag "$IMAGE:$VERSION" \
+            --tag "$IMAGE:sha-$SHORT_SHA" \
+            --metadata-file /tmp/web-image-metadata.json \
+            --push \
+            .
+          digest=$(jq -r '."containerimage.digest"' /tmp/web-image-metadata.json)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Web image"
+            echo ""
+            echo "- \`$IMAGE:$VERSION@$digest\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Install Cosign
+        if: github.event_name == 'release'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.5
+      - name: Sign web image keylessly with Cosign
+        if: github.event_name == 'release'
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
+      - name: Attest web image build provenance
+        if: github.event_name == 'release'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.meta.outputs.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - name: Attest web image CycloneDX SBOM
+        if: github.event_name == 'release'
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-name: ${{ steps.meta.outputs.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          sbom-path: frontend/reports/garrison-web.sbom.cdx.json
+          push-to-registry: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-web-sbom
+          path: frontend/reports/garrison-web.sbom.cdx.json
+          retention-days: 14
+
+  android:
+    name: Android release build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make -C frontend install
+      - name: Build Android release APKs and App Bundle
+        env:
+          JAVA_HOME: ${{ env.JAVA_HOME_17_X64 }}
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          COMMIT_SHA: ${{ github.sha }}
+          GARRISON_APP_ID: ${{ vars.GARRISON_APP_ID }}
+          GARRISON_AUTH_CALLBACK_SCHEME: ${{ vars.GARRISON_AUTH_CALLBACK_SCHEME }}
+          GARRISON_ANDROID_KEYSTORE_BASE64: ${{ secrets.GARRISON_ANDROID_KEYSTORE_BASE64 }}
+          GARRISON_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.GARRISON_ANDROID_KEYSTORE_PASSWORD }}
+          GARRISON_ANDROID_KEY_ALIAS: ${{ secrets.GARRISON_ANDROID_KEY_ALIAS }}
+          GARRISON_ANDROID_KEY_PASSWORD: ${{ secrets.GARRISON_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -eu
+          short_sha=$(printf '%s' "$COMMIT_SHA" | cut -c1-12)
+          version="${RELEASE_TAG#v}"
+          if [ "$EVENT_NAME" != "release" ] || [ -z "$version" ]; then
+            version="0.0.0-dryrun.$short_sha"
+          fi
+          app_id="${GARRISON_APP_ID:-dev.sideral.garrison}"
+          auth_scheme="${GARRISON_AUTH_CALLBACK_SCHEME:-$app_id}"
+          if [ -n "${GARRISON_ANDROID_KEYSTORE_BASE64:-}" ]; then
+            keystore="$RUNNER_TEMP/garrison-release.jks"
+            printf '%s' "$GARRISON_ANDROID_KEYSTORE_BASE64" | base64 -d > "$keystore"
+            chmod 600 "$keystore"
+            export GARRISON_ANDROID_KEYSTORE_PATH="$keystore"
+            trap 'rm -f "$keystore"' EXIT
+          elif [ "$EVENT_NAME" = "release" ]; then
+            echo "Error: GARRISON_ANDROID_KEYSTORE_BASE64 is required to publish a release." >&2
+            exit 1
+          else
+            echo "Notice: GARRISON_ANDROID_KEYSTORE_BASE64 not set; opting into debug signing for dry run."
+            export GARRISON_ALLOW_DEBUG_SIGNING=true
+          fi
+          make -C frontend build-android-release APP_ID="$app_id" AUTH_CALLBACK_SCHEME="$auth_scheme"
+          (cd frontend && GARRISON_APP_ID="$app_id" GARRISON_AUTH_CALLBACK_SCHEME="$auth_scheme" \
+            ../.bin/flutter build appbundle --release --obfuscate \
+            --split-debug-info=build/app/outputs/symbols \
+            --dart-define="APP_VERSION=$version" \
+            --dart-define="AUTH_CALLBACK_SCHEME=$auth_scheme")
+          mkdir -p dist
+          for apk in frontend/build/app/outputs/flutter-apk/app-*-release.apk; do
+            abi=$(basename "$apk" | sed -e 's/^app-//' -e 's/-release\.apk$//')
+            cp "$apk" "dist/garrison-android-$abi-$version.apk"
+          done
+          cp frontend/build/app/outputs/bundle/release/app-release.aab "dist/garrison-android-$version.aab"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-android
+          path: dist/garrison-android-*
+          retention-days: 14
+
+  linux:
+    name: Linux desktop release build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make -C frontend install
+      - run: >-
+          sudo apt-get update &&
+          sudo apt-get install --yes --no-install-recommends
+          clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev
+          libwebkit2gtk-4.1-dev libsoup-3.0-dev
+      - name: Build Linux desktop bundle
+        env:
+          GARRISON_APP_ID: ${{ vars.GARRISON_APP_ID }}
+          GARRISON_AUTH_CALLBACK_SCHEME: ${{ vars.GARRISON_AUTH_CALLBACK_SCHEME }}
+        run: |
+          set -eu
+          app_id="${GARRISON_APP_ID:-dev.sideral.garrison}"
+          auth_scheme="${GARRISON_AUTH_CALLBACK_SCHEME:-$app_id}"
+          make -C frontend build-linux APP_ID="$app_id" AUTH_CALLBACK_SCHEME="$auth_scheme"
+      - name: Archive Linux desktop bundle
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          short_sha=$(printf '%s' "$COMMIT_SHA" | cut -c1-12)
+          version="${RELEASE_TAG#v}"
+          if [ "$EVENT_NAME" != "release" ] || [ -z "$version" ]; then
+            version="0.0.0-dryrun.$short_sha"
+          fi
+          mkdir -p dist
+          tar -C frontend/build/linux/x64/release/bundle -czf "dist/garrison-linux-x64-$version.tar.gz" .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-linux
+          path: dist/garrison-linux-*
+          retention-days: 14
+
+  windows:
+    name: Windows desktop release build
+    runs-on: windows-2025
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned Flutter SDK and build Windows release
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          flutter_version=$(sed -n 's/^FLUTTER_VERSION := //p' tools.mk)
+          flutter_revision=$(sed -n 's/^FLUTTER_REVISION := //p' tools.mk)
+          scripts/install-flutter.sh "$flutter_version" "$flutter_revision"
+          short_sha=$(printf '%s' "$COMMIT_SHA" | cut -c1-12)
+          version="${RELEASE_TAG#v}"
+          if [ "$EVENT_NAME" != "release" ] || [ -z "$version" ]; then
+            version="0.0.0-dryrun.$short_sha"
+          fi
+          (cd frontend && ../.bin/flutter-sdk/bin/flutter pub get --enforce-lockfile)
+          (cd frontend && ../.bin/flutter-sdk/bin/flutter build windows --release --dart-define="APP_VERSION=$version")
+          mkdir -p dist
+          pwsh -NoProfile -Command "Compress-Archive -Path 'frontend/build/windows/x64/runner/Release/*' -DestinationPath 'dist/garrison-windows-x64-$version.zip' -Force"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-windows
+          path: dist/garrison-windows-*
+          retention-days: 14
+
+  macos-ios:
+    name: macOS release & iOS build check
+    runs-on: macos-15
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make -C frontend install
+      - name: Build macOS release and verify iOS build
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          COMMIT_SHA: ${{ github.sha }}
+          GARRISON_APP_ID: ${{ vars.GARRISON_APP_ID }}
+          GARRISON_AUTH_CALLBACK_SCHEME: ${{ vars.GARRISON_AUTH_CALLBACK_SCHEME }}
+        run: |
+          set -eu
+          short_sha=$(printf '%s' "$COMMIT_SHA" | cut -c1-12)
+          version="${RELEASE_TAG#v}"
+          if [ "$EVENT_NAME" != "release" ] || [ -z "$version" ]; then
+            version="0.0.0-dryrun.$short_sha"
+          fi
+          app_id="${GARRISON_APP_ID:-dev.sideral.garrison}"
+          auth_scheme="${GARRISON_AUTH_CALLBACK_SCHEME:-$app_id}"
+          if [ "$app_id" != "dev.sideral.garrison" ]; then
+            printf 'GARRISON_APP_ID = %s\n' "$app_id" > frontend/macos/Runner/Configs/AppId.local.xcconfig
+            printf 'GARRISON_APP_ID = %s\n' "$app_id" > frontend/ios/Runner/AppId.local.xcconfig
+          fi
+          (cd frontend && ../.bin/flutter build macos --release \
+            --dart-define="APP_VERSION=$version" \
+            --dart-define="AUTH_CALLBACK_SCHEME=$auth_scheme")
+          # Verify iOS compiles without signing until Apple Developer signing secrets are added.
+          (cd frontend && ../.bin/flutter build ios --release --no-codesign \
+            --dart-define="APP_VERSION=$version" \
+            --dart-define="AUTH_CALLBACK_SCHEME=$auth_scheme")
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent \
+            frontend/build/macos/Build/Products/Release/garrison.app \
+            "dist/garrison-macos-$version.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-macos
+          path: dist/garrison-macos-*
+          retention-days: 14
+
+  publish-release:
+    name: Publish GitHub Release assets
+    needs: [api-image, web-build, web-image, android, linux, windows, macos-ios]
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: release-assets
+      - name: Generate SHA-256 checksums
+        run: |
+          set -eu
+          cd release-assets
+          LC_ALL=C sha256sum -- * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Attest build provenance for release artifacts
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release-assets/*
+      - name: Upload assets to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          REPO: ${{ github.repository }}
+        run: gh release upload "$RELEASE_TAG" release-assets/* --repo "$REPO" --clobber

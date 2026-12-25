@@ -1,0 +1,13 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: garrison-web
+  labels:
+    app.kubernetes.io/name: garrison-web
+spec:
+  # A node drain may take one pod at a time.
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: garrison-web
+  unhealthyPodEvictionPolicy: AlwaysAllow

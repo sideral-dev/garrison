@@ -1,0 +1,285 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Dependency updates. Same policy as AGENTS.md: latest stable, at least 7 days old, pinned exactly; images by tag and digest; actions by commit SHA. No waiting period for the Flutter SDK, the Go toolchain, Chrome for Testing and the packages of the Go, Dart, Flutter and Google teams.",
+  "extends": [
+    "config:best-practices",
+    ":semanticCommitsDisabled"
+  ],
+  "ignorePaths": [
+    "**/node_modules/**"
+  ],
+  "timezone": "Etc/UTC",
+  "schedule": [
+    "before 6am on monday"
+  ],
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
+  "rangeStrategy": "pin",
+  "postUpdateOptions": [
+    "gomodTidy",
+    "gomodUpdateImportPaths"
+  ],
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": [
+      "before 6am on monday"
+    ]
+  },
+  "kubernetes": {
+    "managerFilePatterns": [
+      "/^deploy/k8s/.+\\.yaml$/"
+    ]
+  },
+  "customManagers": [
+    {
+      "description": "Tools pinned in tools.mk, the frontend Makefile and scripts: a `# renovate:` comment above `NAME := version`.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^tools\\.mk$/",
+        "/^frontend/Makefile$/",
+        "/^scripts/.+\\.sh$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n[A-Z0-9_]+\\s*:?=\\s*(?<currentValue>\\S+)"
+      ]
+    },
+    {
+      "description": "Container images in scripts, tools.mk and the Go test environment, by tag and digest.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^scripts/.+\\.sh$/",
+        "/^tools\\.mk$/",
+        "/^backend/internal/testenv/.+\\.go$/"
+      ],
+      "matchStrings": [
+        "(?<depName>(?:docker\\.io|ghcr\\.io|gcr\\.io|quay\\.io)/[a-z0-9./_-]+):(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "description": "The Dart and Flutter MCP server in .mcp.json, pinned so a launch does not take whatever is newest on pub.dev.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.mcp\\.json$/"
+      ],
+      "matchStrings": [
+        "run (?<depName>dart_mcp_server)@(?<currentValue>[0-9.]+)"
+      ],
+      "datasourceTemplate": "dart"
+    },
+    {
+      "description": "The Cosign CLI version passed to sigstore/cosign-installer in GitHub workflows.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "cosign-release:\\s*(?<currentValue>v[0-9.]+)"
+      ],
+      "depNameTemplate": "sigstore/cosign",
+      "datasourceTemplate": "github-releases"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "One pull request per image, across compose.yaml, the Kubernetes example and the Go tests, so they never drift apart.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "docker.io/library/postgres",
+        "docker.io/valkey/valkey"
+      ],
+      "groupName": "{{depName}} image"
+    },
+    {
+      "description": "The Go toolchain: go.mod, the build image and CI move together. No waiting period: its releases go through a release process of their own.",
+      "matchPackageNames": [
+        "go",
+        "golang",
+        "docker.io/library/golang"
+      ],
+      "groupName": "Go toolchain",
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "description": "Binaries pinned by SHA-256: the checksums in tools.mk must change with the version.",
+      "matchPackageNames": [
+        "sbdchd/squawk",
+        "kubescape/kubescape"
+      ],
+      "prBodyNotes": [
+        "Update the per-platform SHA-256 values in `tools.mk` from the release's published checksums; `make tools` refuses a binary whose checksum does not match."
+      ]
+    },
+    {
+      "description": "kind's node image is the one each kind release was built for.",
+      "matchPackageNames": [
+        "sigs.k8s.io/kind"
+      ],
+      "prBodyNotes": [
+        "Set the node image in `scripts/k8s-smoke.sh` to the one listed in this kind release's notes, by digest."
+      ]
+    },
+    {
+      "matchPackageNames": [
+        "docker.io/kindest/node"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "The Flutter SDK: the version and commit in tools.mk and the SDK constraint in frontend/pubspec.yaml move together. No waiting period: its releases go through a release process of their own.",
+      "matchPackageNames": [
+        "flutter/flutter",
+        "flutter"
+      ],
+      "groupName": "Flutter SDK",
+      "prBodyNotes": [
+        "Set `FLUTTER_REVISION` in `tools.mk` to the commit of the new tag (`git ls-remote https://github.com/flutter/flutter refs/tags/<version>`) and `environment.flutter` and `environment.sdk` in `frontend/pubspec.yaml` to the new versions. Then run `make setup`, `make -C frontend generate fmt fonts-lock gradle-lock check build-android` and `make e2e`, and review what changed in `frontend/web_fonts.lock` and `frontend/android/gradle/verification-metadata.xml`."
+      ],
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "description": "Chrome for Testing has no published checksums: the pins in tools.mk must change with the version. No waiting period: its releases go through a release process of their own.",
+      "matchPackageNames": [
+        "chrome-for-testing"
+      ],
+      "versioning": "loose",
+      "prBodyNotes": [
+        "Download the `chrome` and `chromedriver` archives of this version for each platform in `tools.mk` and set the `CHROME_SHA256_*` and `CHROMEDRIVER_SHA256_*` values to their `shasum -a 256`. Then run `make e2e`."
+      ],
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "description": "The official skills CLI and linter: after an update, refresh the installed skills.",
+      "matchPackageNames": [
+        "skills",
+        "skills_lint"
+      ],
+      "prBodyNotes": [
+        "Run `make -C frontend skills check-fast` and commit what changed under `frontend/.agents/skills/` and `frontend/.config/dart_skills/`."
+      ]
+    },
+    {
+      "description": "Go modules of the Go and Google teams: no waiting period. The same prefixes as scripts/go-team-modules.sh, which `make -C backend deps-age` checks.",
+      "matchDatasources": [
+        "go"
+      ],
+      "matchPackageNames": [
+        "golang.org/x/**",
+        "google.golang.org/**",
+        "github.com/golang/**",
+        "github.com/google/**"
+      ],
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "description": "The app's direct dependencies published on pub.dev by dart.dev, tools.dart.dev, flutter.dev or google.dev: no waiting period. Renovate cannot see a publisher, so they are named; `make -C frontend deps-age` fails when this list and pub.dev disagree.",
+      "matchDatasources": [
+        "dart"
+      ],
+      "matchPackageNames": [
+        "crypto",
+        "flutter_lints",
+        "go_router",
+        "http",
+        "intl",
+        "material_ui",
+        "meta",
+        "path",
+        "shared_preferences",
+        "shared_preferences_platform_interface",
+        "skills_lint",
+        "url_launcher",
+        "web",
+        "webdriver",
+        "yaml"
+      ],
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "description": "The Gradle distribution of the Android build is pinned by SHA-256. Renovate updates the checksum only by running ./gradlew, which is not in the repository (the Flutter tool writes it).",
+      "matchManagers": [
+        "gradle-wrapper"
+      ],
+      "matchFileNames": [
+        "frontend/android/**"
+      ],
+      "prBodyNotes": [
+        "Set `distributionSha256Sum` in `frontend/android/gradle/wrapper/gradle-wrapper.properties` to the content of `https://services.gradle.org/distributions/gradle-{{{newVersion}}}-all.zip.sha256`. Then run `make -C frontend gradle-lock build-android` and commit `frontend/android/gradle/verification-metadata.xml`."
+      ]
+    },
+    {
+      "description": "The Android Gradle plugin, Kotlin and every other Gradle dependency of the Android build are pinned by SHA-256 in verification-metadata.xml, which Renovate cannot rewrite here.",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchFileNames": [
+        "frontend/android/**"
+      ],
+      "prBodyNotes": [
+        "Run `make -C frontend gradle-lock build-android` and commit `frontend/android/gradle/verification-metadata.xml`: the Android build fails until its checksums match."
+      ]
+    },
+    {
+      "description": "The Dart SDK comes with the Flutter SDK: the constraint in frontend/pubspec.yaml follows the Flutter update, never a pull request of its own.",
+      "matchDatasources": [
+        "dart-version"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "The `go` line of backend/go.mod is the Go version in use (CI reads it): raise it with the toolchain.",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchDepNames": [
+        "go"
+      ],
+      "rangeStrategy": "bump"
+    },
+    {
+      "description": "A new digest of the same image tag has no release date. Without this it would wait for ever, and the image would never get its rebuilds.",
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
+      "description": "This repository's own container images on GHCR: no waiting period, grouped together, and auto-merged once CI (k8s-check and k8s-smoke) passes.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/gjpin/garrison/**"
+      ],
+      "groupName": "garrison container images",
+      "minimumReleaseAge": "0 days",
+      "automerge": true,
+      "automergeType": "pr"
+    },
+    {
+      "description": "Not an external package: Flutter's own Gradle plugin, which the SDK provides.",
+      "matchPackageNames": [
+        "dev.flutter.flutter-plugin-loader"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Major updates wait for approval on the dependency dashboard.",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    }
+  ],
+  "customDatasources": {
+    "chrome-for-testing": {
+      "description": "Stable Chrome releases with their dates. Chrome for Testing publishes a build of each, and chromedriver shares the version.",
+      "defaultRegistryUrlTemplate": "https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Linux&num=30",
+      "transformTemplates": [
+        "{\"releases\": $map($, function($release) { {\"version\": $release.version, \"releaseTimestamp\": $fromMillis($release.time)} })}"
+      ]
+    }
+  }
+}

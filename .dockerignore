@@ -1,0 +1,18 @@
+# Build context for backend/Dockerfile and frontend/Dockerfile is the repository root.
+# Everything is excluded, then only what the builds need is let back in.
+*
+!backend/
+backend/bin/
+backend/reports/
+backend/.env
+backend/.env.*
+backend/dev.env
+backend/**/*_test.go
+backend/**/testdata/
+backend/internal/testenv/
+backend/loadtest/
+!frontend/
+frontend/*
+!frontend/build/
+frontend/build/*
+!frontend/build/web-release/

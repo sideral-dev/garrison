@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "dart": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "exec \"$(git rev-parse --show-toplevel)/.bin/dart\" run dart_mcp_server@1.2.2"
+      ],
+      "env": {
+        "FLUTTER_SUPPRESS_ANALYTICS": "true",
+        "DASH__SUPPRESS_ANALYTICS": "true"
+      }
+    }
+  }
+}

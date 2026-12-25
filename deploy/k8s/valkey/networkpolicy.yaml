@@ -1,0 +1,23 @@
+# Only the API reaches Valkey. Valkey itself opens no connections.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: garrison-valkey
+  labels:
+    app.kubernetes.io/name: garrison-valkey
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: garrison-valkey
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: garrison-api
+      ports:
+        - protocol: TCP
+          port: 6379
+  egress: []

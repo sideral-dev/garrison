@@ -1,0 +1,14 @@
+# Built binaries
+/bin/
+*.exe
+*.test
+
+# Profiles, coverage and mutation reports
+*.prof
+*.pprof
+coverage.*
+/reports/
+
+# Go workspace files are personal
+go.work
+go.work.sum

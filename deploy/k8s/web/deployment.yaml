@@ -1,0 +1,114 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: garrison-web
+  labels:
+    app.kubernetes.io/name: garrison-web
+    app.kubernetes.io/component: web
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: garrison-web
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # Zero downtime: a new pod must be ready before an old one is removed.
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: garrison-web
+        app.kubernetes.io/component: web
+    spec:
+      serviceAccountName: garrison-web
+      restartPolicy: Always
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # User namespace: root inside the pod, if it ever existed, is not root on the node.
+      hostUsers: false
+      # Pre-stop delay (10s) + HTTP_SHUTDOWN_TIMEOUT (20s) + margin.
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: garrison-web
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: garrison-web
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: garrison-web
+      containers:
+        - name: web
+          # Updated by Renovate once a release is published to GHCR.
+          image: ghcr.io/gjpin/garrison/web:0.1.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          args: ["serve"]
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: GOMEMLIMIT
+              value: 50MiB
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+              ephemeral-storage: 32Mi
+            limits:
+              cpu: 500m
+              memory: 64Mi
+              ephemeral-storage: 32Mi
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 1
+            failureThreshold: 15
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          lifecycle:
+            preStop:
+              # Keeps serving while the gateway takes the pod out of rotation. The image
+              # has no shell, so this is the built-in sleep action.
+              sleep:
+                seconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

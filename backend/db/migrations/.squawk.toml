@@ -1,0 +1,16 @@
+# squawk: migration linter. Run with `make migrations-lint`.
+pg_version = "19.0"
+
+excluded_rules = [
+  # IDs are uuidv7; the linter's advice to use bigint identity columns does not apply.
+  "prefer-bigint-over-int",
+  # text with a CHECK constraint is the house style: the limit can change without a rewrite.
+  "prefer-text-field",
+  # The migration runner sets lock_timeout and statement_timeout on its connection
+  # (internal/platform/postgres/migrate.go), so files do not repeat them. A test checks it.
+  "require-lock-timeout",
+  "require-statement-timeout",
+]
+
+# goose runs each migration file in one transaction.
+assume_in_transaction = true

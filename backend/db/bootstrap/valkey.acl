@@ -1,0 +1,3 @@
+user default off
+user probe on nopass -@all +ping
+user garrison on >garrison ~garrison:* resetchannels -@all +ping +hello +client|setinfo +client|setname +select +get +set +getdel +del +unlink +zadd +zrem +zrange +zremrangebyscore +zcard +pexpire +pttl +incr +eval +evalsha

@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: garrison-api
+  labels:
+    app.kubernetes.io/name: garrison-api
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: garrison-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+      # The server speaks HTTP/2 without TLS; gateways that support it multiplex requests.
+      appProtocol: kubernetes.io/h2c

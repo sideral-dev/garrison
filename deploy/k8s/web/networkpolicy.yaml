@@ -1,0 +1,27 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: garrison-web
+  labels:
+    app.kubernetes.io/name: garrison-web
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: garrison-web
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Only the gateway reaches the static web server. Replace the namespace and pod label with your gateway's.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gateway-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/component: gateway
+      ports:
+        - protocol: TCP
+          port: http
+  # Serves bundled static files only; requires no outbound network access.
+  egress: []

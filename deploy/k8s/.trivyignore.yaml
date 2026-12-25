@@ -1,0 +1,15 @@
+# Reviewed Trivy exceptions for `make k8s-check`. Adding one needs operator approval.
+# Paths name the rendered objects: <group>_<version>_<kind>_<name>.yaml.
+misconfigurations:
+  - id: KSV-0109
+    paths:
+      - v1_configmap_garrison-api.yaml
+    statement: >-
+      AUTH_PASSWORD_ENABLED and AUTH_PASSWORD_SIGNUP_ENABLED are on/off switches, not
+      credentials; the check matches the word PASSWORD in their names. Reviewed 2026-12-15.
+  - id: KSV-0109
+    paths:
+      - v1_configmap_garrison-postgres-init.yaml
+    statement: >-
+      The init script contains the SQL keyword PASSWORD; the passwords themselves come from
+      the garrison-postgres Secret through environment variables. Reviewed 2026-12-15.

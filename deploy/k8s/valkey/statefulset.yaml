@@ -1,0 +1,109 @@
+# Example only: one Valkey instance. Sessions and rate-limit counters live here; losing
+# them signs everyone out but loses no other data.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: garrison-valkey
+  labels:
+    app.kubernetes.io/name: garrison-valkey
+    app.kubernetes.io/component: cache
+spec:
+  serviceName: garrison-valkey-headless
+  replicas: 1
+  updateStrategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: garrison-valkey
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: garrison-valkey
+        app.kubernetes.io/component: cache
+    spec:
+      serviceAccountName: garrison-valkey
+      restartPolicy: Always
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      hostUsers: false
+      # Its own user ID, above the range host accounts use and inside the 0-65535 range
+      # that user namespaces map. The image's own user (999) is not needed.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 16379
+        runAsGroup: 16379
+        fsGroup: 16379
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: valkey
+          image: docker.io/valkey/valkey:9.2.2@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
+          command:
+            - valkey-server
+            - --aclfile
+            - /etc/valkey/users.acl
+            - --dir
+            - /data
+            - --save
+            - ""
+            - --appendonly
+            - "no"
+            - --protected-mode
+            - "yes"
+            - --maxmemory
+            - 200mb
+            - --maxmemory-policy
+            - volatile-lru
+          ports:
+            - name: valkey
+              containerPort: 6379
+              protocol: TCP
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+              ephemeral-storage: 64Mi
+            limits:
+              cpu: "1"
+              memory: 256Mi
+              ephemeral-storage: 64Mi
+          startupProbe:
+            exec:
+              command: ["env", "VALKEYCLI_AUTH=", "valkey-cli", "-h", "127.0.0.1", "--user", "probe", "-e", "ping"]
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            exec:
+              command: ["env", "VALKEYCLI_AUTH=", "valkey-cli", "-h", "127.0.0.1", "--user", "probe", "-e", "ping"]
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            exec:
+              command: ["env", "VALKEYCLI_AUTH=", "valkey-cli", "-h", "127.0.0.1", "--user", "probe", "-e", "ping"]
+            periodSeconds: 5
+            timeoutSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: acl
+              mountPath: /etc/valkey
+              readOnly: true
+      volumes:
+        - name: acl
+          secret:
+            secretName: garrison-valkey
+            defaultMode: 288 # 0440 in octal: read for owner and group
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

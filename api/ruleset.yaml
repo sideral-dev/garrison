@@ -1,0 +1,149 @@
+# Lint rules for api/openapi.yaml. Run with `make -C api lint`.
+# The garrison-* rules encode the API conventions in api/AGENTS.md. Each one is proven to
+# fire by api/testdata/violations.yaml (`make -C api lint-selftest`).
+extends:
+  - [vacuum:oas, recommended]
+  - [vacuum:owasp, recommended]
+rules:
+  # Examples are optional: types and descriptions carry the contract.
+  oas3-missing-example: off
+  # Free text (titles, details, display names) has no pattern. Length limits are enforced
+  # by owasp-string-limit instead.
+  owasp-string-restricted: off
+  # Covered by garrison-default-response: every operation has a typed default error.
+  owasp-define-error-responses-500: off
+  owasp-define-error-validation: off
+  # Rate limits are reported through 429 and Retry-After (garrison-429-retry-after).
+  owasp-rate-limit: off
+  # Duplicate of owasp-protection-global-unsafe.
+  owasp-protection-global-unsafe-strict: off
+  # An operation without authentication must be listed in api/lint-ignore.yaml.
+  owasp-protection-global-safe: error
+  owasp-protection-global-unsafe: error
+
+  garrison-path-versioned:
+    description: Every path starts with /v1/. Only the probes /healthz and /readyz are unversioned.
+    severity: error
+    given: $.paths[*]~
+    then:
+      function: pattern
+      functionOptions:
+        match: "^/(v1/[a-z0-9{]|healthz$|readyz$)"
+
+  garrison-path-kebab-case:
+    description: Path segments are lower-case kebab-case; path parameters are camelCase in braces.
+    severity: error
+    given: $.paths[*]~
+    then:
+      function: pattern
+      functionOptions:
+        match: "^(/([a-z0-9]+(-[a-z0-9]+)*|\\{[a-z][A-Za-z0-9]*\\}))+$"
+
+  garrison-operation-id-camel-case:
+    description: operationId is camelCase.
+    severity: error
+    given: $.paths[*][*].operationId
+    then:
+      function: casing
+      functionOptions:
+        type: camel
+
+  garrison-property-camel-case:
+    description: JSON property names are camelCase.
+    severity: error
+    given:
+      - $.components.schemas..properties[*]~
+      - $.paths..schema..properties[*]~
+    then:
+      function: casing
+      functionOptions:
+        type: camel
+
+  garrison-id-is-uuid:
+    description: A property named id is a UUID (type string, format uuid).
+    severity: error
+    given:
+      - $.components.schemas..properties
+      - $.paths..schema..properties
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: object
+          patternProperties:
+            "^id$":
+              type: object
+              required: [format]
+              properties:
+                format:
+                  const: uuid
+
+  garrison-timestamp-is-date-time:
+    description: A property whose name ends in At is an RFC 3339 timestamp (type string, format date-time).
+    severity: error
+    given:
+      - $.components.schemas..properties
+      - $.paths..schema..properties
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: object
+          patternProperties:
+            "[a-z]At$":
+              type: object
+              required: [format]
+              properties:
+                format:
+                  const: date-time
+
+  garrison-error-is-problem-json:
+    description: 4xx, 5xx and default responses use application/problem+json (except /readyz 503).
+    severity: error
+    given:
+      - $.paths[?(@property != '/readyz')][*].responses[?(@property.match(/^[45]/))].content
+      - $.paths['/readyz'][*].responses[?(@property.match(/^[45]/) && @property != '503')].content
+      - $.paths[*][*].responses.default.content
+    then:
+      field: application/problem+json
+      function: truthy
+
+  garrison-default-response:
+    description: Every operation declares a default response, so unexpected errors are typed.
+    severity: error
+    given: $.paths[*][*].responses
+    then:
+      field: default
+      function: truthy
+
+  garrison-429-retry-after:
+    description: A 429 response carries a Retry-After header.
+    severity: error
+    given: $.paths[*][*].responses['429']
+    then:
+      field: headers.Retry-After
+      function: truthy
+
+  garrison-trace-id-header:
+    description: Every /v1/ response declares the Trace-Id header so callers and tests can correlate requests.
+    severity: error
+    given: $.paths[?(@property.match(/^\/v1\//))][*].responses[*]
+    then:
+      field: headers.Trace-Id
+      function: truthy
+
+  garrison-object-closed:
+    description: Every object schema sets additionalProperties to false, so unknown fields are rejected and typos are caught.
+    severity: error
+    given:
+      - $.components.schemas..[?(@.type == 'object')]
+      - $.paths..schema..[?(@.type == 'object')]
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: object
+          required: [additionalProperties]
+          properties:
+            additionalProperties:
+              const: false

@@ -1,0 +1,12 @@
+# skills_lint (package:skills_lint) checks every agent skill in the repo against the
+# Agent Skills specification. test/skills_lint_test.dart runs it with this file.
+skills_lint:
+  directories:
+    # Official Flutter and Dart skills, and the skills shipped by dependencies
+    # (`make skills` installs and updates them).
+    - path: ".agents/skills"
+    # The repo's own skills.
+    - path: "../.agents/skills"
+      rules:
+        check-relative-paths: error
+        check-trailing-whitespace: error

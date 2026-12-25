@@ -1,0 +1,289 @@
+{
+  "@@locale": "en",
+  "appName": "garrison",
+  "@appName": {
+    "description": "The product name. Not translated."
+  },
+  "actionRetry": "Try again",
+  "@actionRetry": {
+    "description": "Button that repeats a failed request."
+  },
+  "actionSignOut": "Sign out",
+  "@actionSignOut": {
+    "description": "Button that ends the session."
+  },
+  "homeGreeting": "Hello, {name}",
+  "@homeGreeting": {
+    "description": "Greeting on the home screen.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "roleAdmin": "Administrator",
+  "@roleAdmin": {
+    "description": "Name of the admin role."
+  },
+  "roleUser": "Member",
+  "@roleUser": {
+    "description": "Name of the user role."
+  },
+  "navHome": "Home",
+  "@navHome": {
+    "description": "Navigation entry for the home screen."
+  },
+  "navLabel": "Main navigation",
+  "@navLabel": {
+    "description": "Accessibility label of the navigation area."
+  },
+  "navOpen": "Open navigation",
+  "@navOpen": {
+    "description": "Tooltip of the button that opens the navigation drawer on a narrow window."
+  },
+  "navExpand": "Expand navigation",
+  "@navExpand": {
+    "description": "Tooltip of the button that widens the navigation rail."
+  },
+  "navCollapse": "Collapse navigation",
+  "@navCollapse": {
+    "description": "Tooltip of the button that narrows the navigation rail."
+  },
+  "settingsLanguage": "Language",
+  "@settingsLanguage": {
+    "description": "Label of the language menu."
+  },
+  "settingsThemeLight": "Switch to the light theme",
+  "@settingsThemeLight": {
+    "description": "Tooltip of the theme button while the dark theme is on."
+  },
+  "settingsThemeDark": "Switch to the dark theme",
+  "@settingsThemeDark": {
+    "description": "Tooltip of the theme button while the light theme is on."
+  },
+  "settingsDiagnostics": "Diagnostics",
+  "@settingsDiagnostics": {
+    "description": "Tooltip of the button, and title of the dialog, about sending diagnostics."
+  },
+  "settingsDiagnosticsSend": "Send diagnostics",
+  "@settingsDiagnosticsSend": {
+    "description": "Label of the switch that lets the app send its error reports and request timings."
+  },
+  "settingsDiagnosticsExplanation": "The app sends its error reports and the timing of its requests to your garrison server, to help find problems.",
+  "@settingsDiagnosticsExplanation": {
+    "description": "One sentence under the diagnostics switch that says what is sent, and where."
+  },
+  "actionClose": "Close",
+  "@actionClose": {
+    "description": "Button that closes a dialog."
+  },
+  "languageEn": "English",
+  "@languageEn": {
+    "description": "Name of the English language, in English."
+  },
+  "languagePt": "Português (Portugal)",
+  "@languagePt": {
+    "description": "Name of European Portuguese, in Portuguese."
+  },
+  "languagePseudo": "Pseudo-language",
+  "@languagePseudo": {
+    "description": "Name of the development-only pseudo-language."
+  },
+  "notFoundTitle": "This page does not exist.",
+  "@notFoundTitle": {
+    "description": "Shown for an unknown address."
+  },
+  "notFoundGoHome": "Go to the home page",
+  "@notFoundGoHome": {
+    "description": "Button on the not-found screen."
+  },
+  "failureTitle": "Something went wrong.",
+  "@failureTitle": {
+    "description": "Title of the full-screen error."
+  },
+  "failureReference": "Reference: {traceId}",
+  "@failureReference": {
+    "description": "Trace ID a user can quote to support.",
+    "placeholders": {
+      "traceId": {
+        "type": "String",
+        "example": "4bf92f3577b34da6a3ce929d0e0e4736"
+      }
+    }
+  },
+  "failureOffline": "The server cannot be reached. Check your connection.",
+  "@failureOffline": {
+    "description": "Shown when a request never reached the server."
+  },
+  "connectionSlow": "The server is taking longer than usual…",
+  "@connectionSlow": {
+    "description": "Notice while a request is slow."
+  },
+  "loading": "Loading…",
+  "@loading": {
+    "description": "Accessibility label of a progress indicator."
+  },
+  "signInTitle": "Sign in",
+  "@signInTitle": {
+    "description": "Title of the sign-in card."
+  },
+  "signInSubtitle": "Welcome to garrison.",
+  "@signInSubtitle": {
+    "description": "Subtitle of the sign-in card."
+  },
+  "signInUsername": "Username",
+  "@signInUsername": {
+    "description": "Label of the username field."
+  },
+  "signInPassword": "Password",
+  "@signInPassword": {
+    "description": "Label of the password field."
+  },
+  "signInSubmit": "Sign in",
+  "@signInSubmit": {
+    "description": "Button that submits the password form."
+  },
+  "signInSubmitting": "Signing in…",
+  "@signInSubmitting": {
+    "description": "The submit button while the request runs."
+  },
+  "signInOidc": "Sign in with single sign-on",
+  "@signInOidc": {
+    "description": "Button that starts single sign-on."
+  },
+  "signInOr": "or",
+  "@signInOr": {
+    "description": "Separator between the password form and single sign-on."
+  },
+  "signInNoMethods": "Sign-in is not available. Ask your administrator.",
+  "@signInNoMethods": {
+    "description": "Shown when the server offers no sign-in method."
+  },
+  "signInServer": "Server: {host}",
+  "@signInServer": {
+    "description": "Under the sign-in card: the server the person signs in to.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "garrison.example.com"
+      }
+    }
+  },
+  "signInReturnTitle": "Back to garrison",
+  "@signInReturnTitle": {
+    "description": "Title of the page the system browser shows when single sign-on has handed its answer to the desktop app."
+  },
+  "signInReturnMessage": "You can close this window and return to garrison.",
+  "@signInReturnMessage": {
+    "description": "Text of the page the system browser shows when single sign-on has handed its answer to the desktop app. Shown whether sign-in worked or not: the app says which."
+  },
+  "actionChangeServer": "Change server",
+  "@actionChangeServer": {
+    "description": "Button that leads back to the server screen: under the sign-in card, and where a server does not answer."
+  },
+  "serverTitle": "Connect to your server",
+  "@serverTitle": {
+    "description": "Title of the card that asks for the server's address."
+  },
+  "serverSubtitle": "Enter the address of your garrison server.",
+  "@serverSubtitle": {
+    "description": "Subtitle of the card that asks for the server's address."
+  },
+  "serverAddress": "Server address",
+  "@serverAddress": {
+    "description": "Label of the field for the server's address."
+  },
+  "serverSubmit": "Connect",
+  "@serverSubmit": {
+    "description": "Button that checks the server's address and goes on."
+  },
+  "serverSubmitting": "Checking…",
+  "@serverSubmitting": {
+    "description": "The connect button while the address is checked."
+  },
+  "serverAddressRequired": "Enter the address of the server.",
+  "@serverAddressRequired": {
+    "description": "Shown when the address field is empty."
+  },
+  "serverAddressInvalid": "Check the address. It looks like garrison.example.com.",
+  "@serverAddressInvalid": {
+    "description": "Shown when what was typed is not the address of a server. The example address is not translated."
+  },
+  "serverAddressNotSecure": "The address must start with https://.",
+  "@serverAddressNotSecure": {
+    "description": "Shown for an address that starts with http://."
+  },
+  "serverNoAnswer": "No garrison server answers at this address.",
+  "@serverNoAnswer": {
+    "description": "Shown when nothing answers at the address, or something that is not garrison."
+  },
+  "validationUsernameRequired": "Enter your username.",
+  "@validationUsernameRequired": {
+    "description": "Shown when the username field is empty."
+  },
+  "validationPasswordRequired": "Enter your password.",
+  "@validationPasswordRequired": {
+    "description": "Shown when the password field is empty."
+  },
+  "errorInvalidRequest": "Some of the information is not valid.",
+  "@errorInvalidRequest": {
+    "description": "Shown for the API error code `invalid_request`."
+  },
+  "errorInvalidCredentials": "The username or password is wrong.",
+  "@errorInvalidCredentials": {
+    "description": "Shown for the API error code `invalid_credentials`."
+  },
+  "errorUnauthenticated": "Sign in to continue.",
+  "@errorUnauthenticated": {
+    "description": "Shown for the API error code `unauthenticated`."
+  },
+  "errorForbidden": "You do not have access to this.",
+  "@errorForbidden": {
+    "description": "Shown for the API error code `forbidden`."
+  },
+  "errorNotFound": "This could not be found.",
+  "@errorNotFound": {
+    "description": "Shown for the API error code `not_found`."
+  },
+  "errorMethodNotAllowed": "This action is not supported.",
+  "@errorMethodNotAllowed": {
+    "description": "Shown for the API error code `method_not_allowed`."
+  },
+  "errorConflict": "This conflicts with a change made elsewhere. Reload and try again.",
+  "@errorConflict": {
+    "description": "Shown for the API error code `conflict`."
+  },
+  "errorUsernameTaken": "This username is taken.",
+  "@errorUsernameTaken": {
+    "description": "Shown for the API error code `username_taken`."
+  },
+  "errorPayloadTooLarge": "This is too large to send.",
+  "@errorPayloadTooLarge": {
+    "description": "Shown for the API error code `payload_too_large`."
+  },
+  "errorUnsupportedMediaType": "This kind of content is not supported.",
+  "@errorUnsupportedMediaType": {
+    "description": "Shown for the API error code `unsupported_media_type`."
+  },
+  "errorRateLimited": "Too many attempts. Wait a moment and try again.",
+  "@errorRateLimited": {
+    "description": "Shown for the API error code `rate_limited`."
+  },
+  "errorOidcFailed": "Single sign-on did not complete. Try again.",
+  "@errorOidcFailed": {
+    "description": "Shown for the API error code `oidc_failed`."
+  },
+  "errorInvalidCode": "The sign-in link has expired. Start again.",
+  "@errorInvalidCode": {
+    "description": "Shown for the API error code `invalid_code`."
+  },
+  "errorInternal": "Something went wrong on our side.",
+  "@errorInternal": {
+    "description": "Shown for the API error code `internal`."
+  },
+  "errorUnavailable": "The service is not available right now. Try again soon.",
+  "@errorUnavailable": {
+    "description": "Shown for the API error code `unavailable`."
+  }
+}

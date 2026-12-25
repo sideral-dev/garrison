@@ -1,0 +1,305 @@
+# Every gate of `make check`, the end-to-end suite, the API fuzzer and the API load
+# test, on every pull request and on main; on pull requests, the benchmarks against the
+# target branch too. Actions are pinned by commit SHA (Renovate updates them).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # Weekly scan catches newly disclosed CVEs and aging/drifted pins even without commits.
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Quieter tool output; colours only confuse logs.
+  NO_COLOR: "1"
+  # No usage data from the Flutter and Dart tools (AGENTS.md, "Network").
+  FLUTTER_SUPPRESS_ANALYTICS: "true"
+  DASH__SUPPRESS_ANALYTICS: "true"
+
+jobs:
+  api:
+    name: API contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: make -C api check
+      - name: Breaking changes against the target branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: make -C api breaking BASE="origin/$BASE_REF"
+
+  backend:
+    name: Backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      # Lint, nilaway, dead code, migration lint, tests with the race detector on real
+      # Postgres and Valkey (testcontainers), the coverage floor, govulncheck, the age
+      # of every pinned module.
+      - run: make -C backend check
+      - run: make -C backend fuzz FUZZTIME=5s
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: backend-reports
+          path: backend/reports/
+          retention-days: 14
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # osv-scanner is a pinned Go tool (tools.mk).
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      # Installs the pinned Flutter SDK (tools.mk), then the packages exactly as locked.
+      - run: make -C frontend install
+      # Generated code, pinned versions, format, analysis, translations, dead code, unit
+      # and widget tests with the coverage floor, known vulnerabilities, the age of
+      # every locked package, the release web build (WebAssembly and JavaScript, with
+      # its fallback fonts checked against their SHA-256) with its size budgets and
+      # Content-Security-Policy.
+      - run: make -C frontend check
+      - run: make -C frontend image-scan
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: garrison-web-sbom
+          path: frontend/reports/garrison-web.sbom.cdx.json
+          retention-days: 90
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: frontend-logs
+          path: frontend/*.log
+          retention-days: 14
+
+  android:
+    name: Android build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    # Proves the Android project still builds: nothing else in CI runs Gradle, so an
+    # update of Gradle, the Android Gradle plugin or Kotlin would otherwise go untested.
+    # The runner image ships the Android SDK (ANDROID_HOME) and JDK 17.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make -C frontend install
+      - run: JAVA_HOME="$JAVA_HOME_17_X64" make -C frontend build-android
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: android-logs
+          path: frontend/build-android.log
+          retention-days: 14
+
+  e2e:
+    name: End-to-end and API fuzzing
+    needs: [backend, frontend]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    # The API runs in containers (compose profile e2e); the host runs the app in the
+    # pinned Chrome for Testing (tools.mk), compiled to JavaScript and to WebAssembly,
+    # and as a Linux desktop app.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make -C frontend install
+      # To build the Linux desktop app: a C++ toolchain, GTK, libsecret, and WebKitGTK
+      # with libsoup (a web view plugin the sign-in package links; the app does not use
+      # it). To run it: a virtual display and a keyring for the session token.
+      - run: >-
+          sudo apt-get update &&
+          sudo apt-get install --yes --no-install-recommends
+          clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev
+          libwebkit2gtk-4.1-dev libsoup-3.0-dev
+          xvfb xauth dbus-x11 gnome-keyring
+      # Ubuntu 24.04 blocks the unprivileged user namespaces Chrome's sandbox relies on
+      # for a browser outside the system paths; allow them for this runner instead of
+      # disabling the sandbox.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: The app in Chrome, the release web build with single sign-on, the Linux desktop app
+        run: make e2e E2E_TARGETS="e2e web-smoke e2e-desktop"
+      - run: make api-fuzz
+      # The release Linux bundle within its size budget, then start-up and frame times
+      # in profile mode under the virtual display. Neither needs the stack.
+      - run: make -C frontend build-linux
+      - run: make -C frontend perf-desktop
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: e2e-results
+          path: |
+            frontend/e2e-js.log
+            frontend/e2e-wasm.log
+            frontend/e2e-desktop.log
+            e2e-api.log
+            frontend/chromedriver.log
+            frontend/build.log
+            e2e-stack.log
+            api-fuzz.log
+          retention-days: 14
+
+  load:
+    name: API load test
+    needs: [backend]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    # k6 (pinned image, tools.mk) against the API in containers (compose profile e2e),
+    # at a constant arrival rate. Fails when a budget is passed (LOAD_* in the Makefile:
+    # failed requests, dropped iterations, the 95th and 99th percentile of each
+    # scenario), when the API logged an error or when it leaked a goroutine.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make load-test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: load-test
+          path: |
+            load-test.log
+            e2e-stack.log
+          retention-days: 14
+
+  bench:
+    name: Benchmarks against the target branch
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    # Runs the benchmarks of the target branch, then those of the pull request, on this
+    # runner, and compares them (benchstat). A runner's clock is too noisy to judge
+    # times, so they are printed and only allocations gate: a benchmark that allocates
+    # over BENCH_MAX_REGRESSION percent more than on the target branch fails.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Benchmarks of the target branch and of this pull request
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: make -C backend bench-compare BASE="origin/$BASE_REF" BENCH_GATE=allocations
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: benchmarks
+          path: backend/reports/bench*.txt
+          retention-days: 14
+
+  kubernetes:
+    name: Kubernetes example
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      # kubeconform, kube-linter, kubescape, Trivy.
+      - run: make k8s-check
+      # k8s-smoke deploys both the API and web containers; build the web app first.
+      - run: make -C frontend install
+      # Deploys the example to kind. The runner's Docker is rootful, so user namespaces
+      # (hostUsers: false) must work here; a rootless engine on a laptop cannot test them.
+      - run: make k8s-smoke
+        env:
+          K8S_SMOKE_REQUIRE_USERNS: "1"
+
+  image:
+    name: Container image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Trivy (pinned image, tools.mk): fails on fixable high or critical vulnerabilities,
+      # then writes the image's CycloneDX SBOM.
+      - run: make image-scan
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: garrison-api-sbom
+          path: backend/reports/garrison-api.sbom.cdx.json
+          retention-days: 90
+
+  security:
+    name: Secrets and workflows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: make secrets-scan
+      - name: Repository policy checks
+        env:
+          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+        run: scripts/repo-policy-check.sh
+      # actionlint and zizmor.
+      - run: make workflows-lint

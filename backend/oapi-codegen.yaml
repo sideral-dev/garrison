@@ -1,0 +1,18 @@
+# Generates internal/gen/api from ../api/openapi.yaml. Run with `make generate`.
+package: api
+output: internal/gen/api/api.gen.go
+generate:
+  std-http-server: true
+  strict-server: true
+  client: true
+  models: true
+  embedded-spec: true
+output-options:
+  # `format: uuid` becomes the standard library's uuid.UUID (Go 1.27), the type the
+  # rest of the code uses, instead of github.com/google/uuid.
+  type-mapping:
+    string:
+      formats:
+        uuid:
+          type: uuid.UUID
+          import: uuid

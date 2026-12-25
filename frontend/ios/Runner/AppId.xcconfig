@@ -1,0 +1,5 @@
+// Default Apple bundle identifier. Override without modifying tracked files by
+// writing GARRISON_APP_ID = <your.app.id> to AppId.local.xcconfig (git-ignored)
+// or building through `make -C frontend ... APP_ID=<your.app.id>`.
+GARRISON_APP_ID = dev.sideral.garrison
+#include? "AppId.local.xcconfig"

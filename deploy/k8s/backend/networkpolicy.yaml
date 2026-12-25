@@ -1,0 +1,87 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: garrison-api
+  labels:
+    app.kubernetes.io/name: garrison-api
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: garrison-api
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Only the gateway reaches the API. Replace the namespace and pod label with your gateway's.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gateway-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/component: gateway
+      ports:
+        - protocol: TCP
+          port: http
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: garrison-postgres
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: garrison-valkey
+      ports:
+        - protocol: TCP
+          port: 6379
+    # DNS.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+        - protocol: UDP
+          port: 5353
+        - protocol: TCP
+          port: 5353
+    # OpenTelemetry collector: the API's own telemetry and the app's relayed traces.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: otel-collector
+      ports:
+        - protocol: TCP
+          port: 4318
+    # OIDC issuer and the error tracker of DIAGNOSTICS_ERRORS_DSN, over HTTPS.
+    # NetworkPolicy cannot match a host name: this allows any public address on 443 and
+    # no private one. Narrow it to their addresses, or use your CNI's FQDN policy, when
+    # you can. An error tracker inside the cluster needs a rule of its own.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 0.0.0.0/8
+              - 10.0.0.0/8
+              - 100.64.0.0/10
+              - 127.0.0.0/8
+              - 169.254.0.0/16
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 198.18.0.0/15
+      ports:
+        - protocol: TCP
+          port: 443

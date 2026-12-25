@@ -1,0 +1,18 @@
+# kube-linter: every built-in check, minus the ones that do not apply. Run with
+# `make k8s-check`. Removing a check from this list is fine; adding one needs operator
+# approval and a reason.
+checks:
+  addAllBuiltIn: true
+  exclude:
+    # Agreed design: every setting, secrets included, reaches the app as an environment
+    # variable (docs/plans/2026-12-14-bootstrap.md, section 2).
+    - read-secret-from-env-var
+    # Postgres and Valkey here are single-instance examples; the API runs two replicas
+    # spread across nodes. Production sizing is the operator's.
+    - minimum-three-replicas
+    # Portable manifests make no assumptions about node labels or DNS settings.
+    - no-node-affinity
+    - dnsconfig-options
+    # Organisation-specific ownership metadata.
+    - required-annotation-email
+    - required-label-owner

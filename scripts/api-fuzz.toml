@@ -1,0 +1,3 @@
+# Loaded by Schemathesis in `make api-fuzz` (scripts/api-fuzz.sh).
+# Keeps the bearer token out of CLI arguments; API_FUZZ_TOKEN arrives via --env-file.
+headers = { Authorization = "Bearer ${API_FUZZ_TOKEN}" }

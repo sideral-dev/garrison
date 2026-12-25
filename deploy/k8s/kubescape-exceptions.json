@@ -1,0 +1,25 @@
+[
+  {
+    "name": "auth-switches-are-not-credentials",
+    "description": "AUTH_PASSWORD_ENABLED and AUTH_PASSWORD_SIGNUP_ENABLED are on/off switches (true or false), not credentials. The control matches the word PASSWORD in their names. Reviewed 2026-12-15.",
+    "policyType": "postureExceptionPolicy",
+    "actions": [
+      "alertOnly"
+    ],
+    "resources": [
+      {
+        "designatorType": "Attributes",
+        "attributes": {
+          "kind": "ConfigMap",
+          "name": "garrison-api",
+          "namespace": "garrison"
+        }
+      }
+    ],
+    "posturePolicies": [
+      {
+        "controlID": "C-0012"
+      }
+    ]
+  }
+]

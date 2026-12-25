@@ -1,0 +1,10 @@
+# Grafana dashboard provisioning for the local stack. Mounted into the otel-lgtm container.
+apiVersion: 1
+
+providers:
+  - name: garrison
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /otel-lgtm/garrison-dashboards
+      foldersFromFilesStructure: false

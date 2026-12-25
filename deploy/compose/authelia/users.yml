@@ -1,0 +1,12 @@
+# Local development and e2e test users. Password for every user: garrison-dev-password
+users:
+  alice:
+    displayname: Alice Example
+    email: alice@example.com
+    password: $argon2id$v=19$m=65536,t=3,p=4$W/a9ko2WX2w15EEfPsy7KA$zGVLMKUWI5Yitp/IEj0qRTl7yZf5TBtjAeFJNO4MZgI
+    groups: []
+  bob:
+    displayname: Bob Example
+    email: bob@example.com
+    password: $argon2id$v=19$m=65536,t=3,p=4$W/a9ko2WX2w15EEfPsy7KA$zGVLMKUWI5Yitp/IEj0qRTl7yZf5TBtjAeFJNO4MZgI
+    groups: []

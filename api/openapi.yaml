@@ -1,0 +1,1104 @@
+openapi: 3.1.1
+info:
+  title: garrison API
+  version: 0.1.0
+  description: |
+    Contract between the garrison backend and its clients. This file is the source of
+    truth: the Go server interface and the app's Dart models are generated from it.
+  contact:
+    name: garrison
+    url: https://github.com/gjpin/garrison
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: http://localhost:8080
+    description: Local development
+tags:
+  - name: health
+    description: Liveness and readiness probes.
+  - name: auth
+    description: Sign-in, sign-out and sessions.
+  - name: users
+    description: User records.
+  - name: diagnostics
+    description: The app's traces and error reports, relayed for people who opted in.
+security:
+  - sessionCookie: []
+  - bearerAuth: []
+
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      tags: [health]
+      summary: Liveness probe
+      description: Answers as long as the process is running. Checks no dependency.
+      security: []
+      responses:
+        "200":
+          description: The process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /readyz:
+    get:
+      operationId: getReadiness
+      tags: [health]
+      summary: Readiness probe
+      description: Reports whether Postgres and Valkey are reachable.
+      security: []
+      responses:
+        "200":
+          description: Every dependency is reachable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+        "503":
+          description: At least one dependency is unreachable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/auth/methods:
+    get:
+      operationId: getAuthMethods
+      tags: [auth]
+      summary: Enabled sign-in methods
+      description: The sign-in screen is rendered from this response.
+      security: []
+      responses:
+        "200":
+          description: Which sign-in methods the server accepts.
+          headers:
+            Trace-Id:
+              $ref: "#/components/headers/TraceId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthMethods"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Sign in with username and password
+      description: |
+        Returns 404 when password sign-in is disabled. With `sessionMode: cookie` the
+        session is set as an HttpOnly cookie and `token` is absent from the body.
+      security: []
+      requestBody:
+        description: Username, password and how to deliver the session.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Signed in.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SessionCookie"
+            Trace-Id:
+              $ref: "#/components/headers/TraceId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/auth/signup:
+    post:
+      operationId: signup
+      tags: [auth]
+      summary: Create an account with username and password
+      description: |
+        Creates a user with the `user` role and signs it in. Returns 404 unless password
+        sign-in and sign-up are both enabled.
+      security: []
+      requestBody:
+        description: Username and password for the new account.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupRequest"
+      responses:
+        "201":
+          description: Account created and signed in.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SessionCookie"
+            Trace-Id:
+              $ref: "#/components/headers/TraceId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/auth/oidc/start:
+    get:
+      operationId: startOidc
+      tags: [auth]
+      summary: Begin OIDC sign-in
+      description: |
+        Redirects the browser to the identity provider. Returns 404 when OIDC is disabled.
+
+        - `sessionMode=cookie` (web): `returnTo` is required and must be on an allowed web
+          origin. After sign-in the browser lands there with the session cookie set.
+        - `sessionMode=token` (iOS, Android, desktop): `codeChallenge` is required. After
+          sign-in the browser is sent to `<OIDC_NATIVE_REDIRECT_SCHEME>:/auth/callback?code=...`
+          (default `dev.sideral.garrison:/auth/callback`), or,
+          when `loopbackPort` is given (desktop), to
+          `http://127.0.0.1:<loopbackPort>/auth/callback?code=...`. The app trades that
+          code at `/v1/auth/session/exchange`. A failure arrives the same way, as
+          `?error=<code>`.
+      security: []
+      parameters:
+        - name: sessionMode
+          in: query
+          required: true
+          description: How the session is delivered once sign-in completes.
+          schema:
+            $ref: "#/components/schemas/SessionMode"
+        - name: returnTo
+          in: query
+          description: Web URL to land on after sign-in. Required in cookie mode; ignored in token mode.
+          schema:
+            type: string
+            format: uri
+            maxLength: 2048
+        - name: codeChallenge
+          in: query
+          description: |
+            Base64url (no padding) SHA-256 of a random verifier the app keeps. Token mode only.
+          schema:
+            type: string
+            minLength: 43
+            maxLength: 43
+            pattern: "^[A-Za-z0-9_-]{43}$"
+        - name: loopbackPort
+          in: query
+          description: |
+            Token mode only. The port of the app's listener on the loopback interface;
+            the server builds the address it redirects to from this number alone.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1024
+            maximum: 65535
+      responses:
+        "302":
+          description: Redirect to the identity provider.
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+            Set-Cookie:
+              $ref: "#/components/headers/OidcBindingCookie"
+            Trace-Id:
+              $ref: "#/components/headers/TraceId"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/auth/oidc/callback:
+    get:
+      operationId: completeOidc
+      tags: [auth]
+      summary: Complete OIDC sign-in
+      description: |
+        The identity provider redirects here. Parameter names are fixed by OAuth 2.0.
+        On success or on a provider error the browser is redirected to where the flow
+        began (with `error=<code>` on failure). An unknown or expired `state` is a 400.
+      security: []
+      parameters:
+        - name: state
+          in: query
+          required: true
+          description: Opaque value issued by `/v1/auth/oidc/start`.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+        - name: code
+          in: query
+          description: Authorization code from the provider.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 4096
+        - name: error
+          in: query
+          description: OAuth 2.0 error code from the provider.
+          schema:
+            type: string
+            maxLength: 256
+        - name: error_description
+          in: query
+          description: Human-readable error from the provider. Accepted per OAuth 2.0; neither logged nor shown.
+          schema:
+            type: string
+            maxLength: 2048
+      responses:
+        "302":
+          description: Redirect back to the client.
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+            Set-Cookie:
+              $ref: "#/components/headers/SessionCookie"
+            Trace-Id:
+              $ref: "#/components/headers/TraceId"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/auth/session/exchange:
+    post:
+      operationId: exchangeSession
+      tags: [auth]
+      summary: Trade a one-time code for a session token
+      description: |
+        Final step of OIDC sign-in on iOS, Android and desktop. The code is single-use,
+        lives 60 seconds and is bound to the `codeChallenge` sent to `/v1/auth/oidc/start`.
+      security: []
+      requestBody:
+        description: The one-time code and its verifier.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SessionExchangeRequest"
+      responses:
+        "200":
+          description: Signed in. `token` is always present.
+          headers:
+            Trace-Id:
+              $ref: "#/components/headers/TraceId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: End the current session
+      description: Deletes the session on the server. The token or cookie stops working at once.
+      responses:
+        "204":
+          description: Signed out. The session cookie, if any, is cleared.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SessionCookie"
+            Trace-Id:
+              $ref: "#/components/headers/TraceId"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/me:
+    get:
+      operationId: getMe
+      tags: [users]
+      summary: The signed-in user
+      description: Returns the user that owns the session sent with the request.
+      responses:
+        "200":
+          description: The user that owns the current session.
+          headers:
+            Trace-Id:
+              $ref: "#/components/headers/TraceId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Error"
+    patch:
+      operationId: updateMe
+      tags: [users]
+      summary: Change the signed-in user's settings
+      description: Changes the settings that are sent and leaves the others as they are.
+      requestBody:
+        description: The settings to change.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMeRequest"
+      responses:
+        "200":
+          description: The user after the change.
+          headers:
+            Trace-Id:
+              $ref: "#/components/headers/TraceId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/diagnostics/traces:
+    post:
+      operationId: relayTraces
+      tags: [diagnostics]
+      summary: Relay the app's traces
+      description: |
+        Forwards the app's spans to the server's collector. The app knows no collector
+        and holds no credentials for one. Refused with 403 until the signed-in user has
+        opted in (`User.diagnostics.optIn`), and with 404 when the server relays no
+        traces. The body is at most 256 KiB.
+      requestBody:
+        description: An OTLP/HTTP export request in JSON.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TraceExport"
+      responses:
+        "204":
+          description: The collector took the spans.
+          headers:
+            Trace-Id:
+              $ref: "#/components/headers/TraceId"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/diagnostics/errors:
+    post:
+      operationId: relayErrors
+      tags: [diagnostics]
+      summary: Relay the app's error reports
+      description: |
+        Forwards one error report of the app to the server's GlitchTip (or Sentry)
+        project. Refused with 403 until the signed-in user has opted in, and with 404
+        when the server relays no error reports. The body is at most 256 KiB.
+      requestBody:
+        description: |
+          A Sentry envelope: lines of JSON. The first line is the envelope's header, a
+          JSON object.
+        required: true
+        content:
+          application/x-sentry-envelope:
+            schema:
+              type: string
+              maxLength: 262144
+      responses:
+        "204":
+          description: The error tracker took the report.
+          headers:
+            Trace-Id:
+              $ref: "#/components/headers/TraceId"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        default:
+          $ref: "#/components/responses/Error"
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-garrison-session
+      description: Web. HttpOnly, Secure, SameSite=Lax. Unsafe methods also need a same-site origin.
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: iOS, Android and desktop. The opaque session token.
+
+  headers:
+    SessionCookie:
+      description: Sets or clears the session cookie. Present in cookie mode only.
+      schema:
+        type: string
+    OidcBindingCookie:
+      description: Short-lived HttpOnly cookie binding a cookie-mode OIDC attempt to the browser that started it.
+      schema:
+        type: string
+    Location:
+      description: Redirect target.
+      required: true
+      schema:
+        type: string
+    RetryAfter:
+      description: Seconds to wait before retrying.
+      required: true
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 86400
+    TraceId:
+      description: Trace ID of this request. Quote it when reporting a problem.
+      schema:
+        type: string
+
+  responses:
+    BadRequest:
+      description: The request is malformed or fails validation.
+      headers:
+        Trace-Id:
+          $ref: "#/components/headers/TraceId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Unauthorized:
+      description: No valid session, or the credentials are wrong.
+      headers:
+        Trace-Id:
+          $ref: "#/components/headers/TraceId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Forbidden:
+      description: The session is valid, but may not do this.
+      headers:
+        Trace-Id:
+          $ref: "#/components/headers/TraceId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NotFound:
+      description: The resource does not exist, or the feature is disabled.
+      headers:
+        Trace-Id:
+          $ref: "#/components/headers/TraceId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Conflict:
+      description: The request conflicts with the current state.
+      headers:
+        Trace-Id:
+          $ref: "#/components/headers/TraceId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    PayloadTooLarge:
+      description: The request body exceeds the operation's size limit.
+      headers:
+        Trace-Id:
+          $ref: "#/components/headers/TraceId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    UnsupportedMediaType:
+      description: The request body media type is not accepted by this operation.
+      headers:
+        Trace-Id:
+          $ref: "#/components/headers/TraceId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    TooManyRequests:
+      description: Rate limit exceeded.
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+        Trace-Id:
+          $ref: "#/components/headers/TraceId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    ServiceUnavailable:
+      description: A required upstream service or dependency is temporarily unavailable.
+      headers:
+        Trace-Id:
+          $ref: "#/components/headers/TraceId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Error:
+      description: Any other error.
+      headers:
+        Trace-Id:
+          $ref: "#/components/headers/TraceId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+
+  schemas:
+    Health:
+      type: object
+      description: Liveness state.
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+
+    Readiness:
+      type: object
+      description: Readiness state, overall and per dependency.
+      additionalProperties: false
+      required: [status, checks]
+      properties:
+        status:
+          $ref: "#/components/schemas/CheckStatus"
+        checks:
+          $ref: "#/components/schemas/ReadinessChecks"
+
+    ReadinessChecks:
+      type: object
+      description: Result of each dependency check.
+      additionalProperties: false
+      required: [postgres, valkey]
+      properties:
+        postgres:
+          $ref: "#/components/schemas/CheckStatus"
+        valkey:
+          $ref: "#/components/schemas/CheckStatus"
+
+    CheckStatus:
+      type: string
+      description: Result of one readiness check.
+      enum: [ok, unavailable]
+
+    AuthMethods:
+      type: object
+      description: Sign-in methods and whether each is enabled on this server.
+      additionalProperties: false
+      required: [password, oidc]
+      properties:
+        password:
+          $ref: "#/components/schemas/PasswordMethod"
+        oidc:
+          $ref: "#/components/schemas/OidcMethod"
+
+    PasswordMethod:
+      type: object
+      description: State of username and password sign-in.
+      additionalProperties: false
+      required: [enabled, signupEnabled]
+      properties:
+        enabled:
+          type: boolean
+        signupEnabled:
+          type: boolean
+          description: Whether visitors can create their own account.
+
+    OidcMethod:
+      type: object
+      description: State of single sign-on through the configured OIDC provider.
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+
+    SessionMode:
+      type: string
+      description: |
+        `cookie`: web; the session is an HttpOnly cookie, never visible to scripts.
+        `token`: iOS, Android, desktop; the session token is returned and sent back as
+        `Authorization: Bearer`.
+      enum: [cookie, token]
+
+    Username:
+      type: string
+      description: Case-insensitive; stored in lower case.
+      minLength: 3
+      maxLength: 32
+      pattern: "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+      examples: [alice]
+
+    LoginRequest:
+      type: object
+      description: Credentials for password sign-in.
+      additionalProperties: false
+      required: [username, password, sessionMode]
+      properties:
+        username:
+          $ref: "#/components/schemas/Username"
+        password:
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 256
+        sessionMode:
+          $ref: "#/components/schemas/SessionMode"
+
+    SignupRequest:
+      type: object
+      description: Credentials for a new password account.
+      additionalProperties: false
+      required: [username, password, sessionMode]
+      properties:
+        username:
+          $ref: "#/components/schemas/Username"
+        password:
+          type: string
+          format: password
+          minLength: 12
+          maxLength: 256
+        sessionMode:
+          $ref: "#/components/schemas/SessionMode"
+
+    SessionExchangeRequest:
+      type: object
+      description: One-time code from the OIDC redirect and the verifier that proves who started the flow.
+      additionalProperties: false
+      required: [code, codeVerifier]
+      properties:
+        code:
+          type: string
+          minLength: 16
+          maxLength: 128
+        codeVerifier:
+          type: string
+          description: The random value whose SHA-256 was sent as `codeChallenge`.
+          minLength: 43
+          maxLength: 128
+          pattern: "^[A-Za-z0-9._~-]{43,128}$"
+
+    Session:
+      type: object
+      description: A signed-in session.
+      additionalProperties: false
+      required: [user, expiresAt]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the session ends at the latest, whatever the activity.
+        token:
+          type: string
+          description: Session token. Present in token mode only.
+          minLength: 1
+          maxLength: 128
+
+    User:
+      type: object
+      description: A user account.
+      additionalProperties: false
+      required: [id, displayName, role, createdAt, diagnostics]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          $ref: "#/components/schemas/Username"
+          description: Absent for accounts that only sign in through OIDC.
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 128
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        role:
+          $ref: "#/components/schemas/Role"
+        createdAt:
+          type: string
+          format: date-time
+        diagnostics:
+          $ref: "#/components/schemas/Diagnostics"
+
+    Diagnostics:
+      type: object
+      description: |
+        Whether the app may send its traces and error reports. Both go through this
+        API (`/v1/diagnostics/...`), and only after the user opted in.
+      additionalProperties: false
+      required: [available, optIn]
+      properties:
+        available:
+          type: boolean
+          description: The server relays diagnostics. When false the app does not ask.
+        optIn:
+          type: boolean
+          description: The user agreed to send them. False until the user says otherwise.
+
+    UpdateMeRequest:
+      type: object
+      description: Settings of the signed-in user. Only the ones sent are changed.
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        diagnosticsOptIn:
+          type: boolean
+          description: Whether the app may send its traces and error reports.
+
+    TraceExport:
+      type: object
+      description: |
+        An OTLP/HTTP `ExportTraceServiceRequest` in JSON, limited to what the app
+        sends. 64-bit integers are strings, as OTLP's JSON writes them.
+      additionalProperties: false
+      required: [resourceSpans]
+      properties:
+        resourceSpans:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            $ref: "#/components/schemas/TraceResourceSpans"
+
+    TraceResourceSpans:
+      type: object
+      description: The spans of one resource, which is one running app.
+      additionalProperties: false
+      required: [resource, scopeSpans]
+      properties:
+        resource:
+          $ref: "#/components/schemas/TraceResource"
+        scopeSpans:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            $ref: "#/components/schemas/TraceScopeSpans"
+
+    TraceResource:
+      type: object
+      description: |
+        What produced the spans. Its `service.name` must be `garrison-` followed by the
+        app's platform (`web`, `android`, `ios`, `macos`, `linux`, `windows`).
+      additionalProperties: false
+      required: [attributes]
+      properties:
+        attributes:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items:
+            $ref: "#/components/schemas/TraceAttribute"
+
+    TraceScopeSpans:
+      type: object
+      description: The spans of one instrumentation scope.
+      additionalProperties: false
+      required: [spans]
+      properties:
+        scope:
+          $ref: "#/components/schemas/TraceScope"
+        spans:
+          type: array
+          minItems: 1
+          maxItems: 512
+          items:
+            $ref: "#/components/schemas/TraceSpan"
+
+    TraceScope:
+      type: object
+      description: The code that created the spans.
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+
+    TraceSpan:
+      type: object
+      description: One finished span.
+      additionalProperties: false
+      required: [traceId, spanId, name, kind, startTimeUnixNano, endTimeUnixNano]
+      properties:
+        traceId:
+          type: string
+          pattern: "^[0-9a-f]{32}$"
+          maxLength: 32
+        spanId:
+          type: string
+          pattern: "^[0-9a-f]{16}$"
+          maxLength: 16
+        parentSpanId:
+          type: string
+          pattern: "^[0-9a-f]{16}$"
+          maxLength: 16
+        name:
+          type: string
+          description: A route pattern or an operation, never a concrete URL.
+          minLength: 1
+          maxLength: 256
+        kind:
+          type: integer
+          format: int32
+          description: The OTLP span kind.
+          minimum: 0
+          maximum: 5
+        startTimeUnixNano:
+          type: string
+          pattern: "^[0-9]{1,20}$"
+          maxLength: 20
+        endTimeUnixNano:
+          type: string
+          pattern: "^[0-9]{1,20}$"
+          maxLength: 20
+        attributes:
+          type: array
+          maxItems: 32
+          items:
+            $ref: "#/components/schemas/TraceAttribute"
+        status:
+          $ref: "#/components/schemas/TraceStatus"
+
+    TraceStatus:
+      type: object
+      description: The OTLP status of a span. Code 2 is an error.
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 2
+
+    TraceAttribute:
+      type: object
+      description: One attribute of a resource or a span.
+      additionalProperties: false
+      required: [key, value]
+      properties:
+        key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        value:
+          $ref: "#/components/schemas/TraceAttributeValue"
+
+    TraceAttributeValue:
+      type: object
+      description: A string or an integer; exactly one of the two.
+      additionalProperties: false
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        stringValue:
+          type: string
+          maxLength: 1024
+        intValue:
+          type: string
+          pattern: "^-?[0-9]{1,19}$"
+          maxLength: 20
+
+    Role:
+      type: string
+      description: Coarse authorization level of a user.
+      enum: [admin, user]
+
+    Problem:
+      type: object
+      description: RFC 9457 problem details, extended with `code`, `traceId` and `errors`.
+      additionalProperties: false
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          description: URI reference identifying the problem type.
+          maxLength: 2048
+          examples: ["about:blank"]
+        title:
+          type: string
+          description: Short English summary. Not for display; clients translate `code`.
+          maxLength: 256
+        status:
+          type: integer
+          format: int32
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+          description: English explanation of this occurrence. Not for display.
+          maxLength: 2048
+        instance:
+          type: string
+          description: Path of the request that failed.
+          maxLength: 2048
+        code:
+          $ref: "#/components/schemas/ErrorCode"
+        traceId:
+          type: string
+          description: Trace ID of the failed request.
+          maxLength: 32
+        errors:
+          type: array
+          description: Field-level validation errors.
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/FieldError"
+
+    FieldError:
+      type: object
+      description: One invalid field of a rejected request.
+      additionalProperties: false
+      required: [field, code]
+      properties:
+        field:
+          type: string
+          description: JSON pointer or parameter name of the invalid value.
+          maxLength: 256
+        code:
+          type: string
+          description: Stable machine-readable reason.
+          maxLength: 64
+          examples: [too_short]
+        detail:
+          type: string
+          description: English explanation. Not for display.
+          maxLength: 2048
+
+    ErrorCode:
+      type: string
+      description: |
+        Stable machine-readable error code. Clients translate it and must treat an
+        unknown value as `internal`. Values are only ever added.
+      enum:
+        - invalid_request
+        - invalid_credentials
+        - unauthenticated
+        - forbidden
+        - not_found
+        - method_not_allowed
+        - conflict
+        - username_taken
+        - payload_too_large
+        - unsupported_media_type
+        - rate_limited
+        - oidc_failed
+        - invalid_code
+        - internal
+        - unavailable

@@ -1,0 +1,296 @@
+# Local development services. Works with `docker compose` and `podman compose`.
+# Start with `make up`. Every port is bound to loopback only.
+# Images are fully qualified and pinned by tag and digest (Renovate keeps them current).
+name: garrison
+
+services:
+  postgres:
+    image: docker.io/library/postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./backend/db/bootstrap/roles.sql:/docker-entrypoint-initdb.d/roles.sql:ro,z
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U garrison_app -d garrison"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  valkey:
+    image: docker.io/valkey/valkey:9.2.2@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
+    command: ["valkey-server", "--aclfile", "/etc/valkey/users.acl", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - ./backend/db/bootstrap/valkey.acl:/etc/valkey/users.acl:ro,z
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETGID
+      - SETUID
+    healthcheck:
+      test: ["CMD", "env", "VALKEYCLI_AUTH=", "valkey-cli", "-h", "127.0.0.1", "--user", "probe", "-e", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  # Relies on the authelia image's built-in HEALTHCHECK (used by backend-e2e).
+  authelia:
+    image: ghcr.io/authelia/authelia:4.39.28@sha256:bd97cff4fcbf715b5ff1f9ae286afbe6033afce385302520b0368122d43a6f54
+    user: "65532:65532"
+    environment:
+      X_AUTHELIA_CONFIG_FILTERS: template
+      AUTHELIA_SESSION_SECRET_FILE: /secrets/authelia-session-secret
+      AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE: /secrets/authelia-storage-encryption-key
+      AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE: /secrets/authelia-reset-password-jwt-secret
+      AUTHELIA_IDENTITY_PROVIDERS_OIDC_HMAC_SECRET_FILE: /secrets/authelia-oidc-hmac-secret
+    ports:
+      - "127.0.0.1:9091:9091"
+    volumes:
+      - ./deploy/compose/authelia/configuration.yml:/config/configuration.yml:ro,z
+      - ./deploy/compose/authelia/users.yml:/config/users.yml:ro,z
+      - ./deploy/compose/.generated/authelia.crt:/secrets/authelia.crt:ro,z
+      - ./deploy/compose/.generated/authelia.key:/secrets/authelia.key:ro,z
+      - ./deploy/compose/.generated/authelia-session-secret:/secrets/authelia-session-secret:ro,z
+      - ./deploy/compose/.generated/authelia-storage-encryption-key:/secrets/authelia-storage-encryption-key:ro,z
+      - ./deploy/compose/.generated/authelia-reset-password-jwt-secret:/secrets/authelia-reset-password-jwt-secret:ro,z
+      - ./deploy/compose/.generated/authelia-oidc-hmac-secret:/secrets/authelia-oidc-hmac-secret:ro,z
+      - ./deploy/compose/.generated/authelia-oidc-jwks.pem:/secrets/authelia-oidc-jwks.pem:ro,z
+    tmpfs:
+      - /data:uid=65532,gid=65532,mode=0700
+    networks:
+      default:
+        aliases:
+          - authelia.localhost
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  otel-lgtm:
+    image: docker.io/grafana/otel-lgtm:0.43.0@sha256:6e5adca86c16a083ab3b0b64a2b023e0edf2ab4aafd2135482fabc2e0e443de2
+    environment:
+      # Nothing here reports to Grafana Labs or fetches from it: no usage statistics,
+      # update checks, plugin downloads, avatars or news.
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_PLUGINS_PUBLIC_KEY_RETRIEVAL_DISABLED: "true"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_SNAPSHOTS_EXTERNAL_ENABLED: "false"
+      LOKI_EXTRA_ARGS: -reporting.enabled=false
+      TEMPO_EXTRA_ARGS: -reporting.enabled=false
+      PYROSCOPE_EXTRA_ARGS: -usage-stats.enabled=false
+    ports:
+      - "127.0.0.1:3000:3000" # Grafana
+      - "127.0.0.1:4317:4317" # OTLP gRPC
+      - "127.0.0.1:4318:4318" # OTLP HTTP
+    volumes:
+      - ./deploy/compose/grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/garrison.yaml:ro,z
+      - ./deploy/compose/grafana/dashboards:/otel-lgtm/garrison-dashboards:ro,z
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "cat", "/tmp/ready"]
+      interval: 2s
+      timeout: 2s
+      retries: 60
+
+  # GlitchTip: where the app sends the errors nobody caught (Sentry's protocol). It keeps
+  # its own Postgres, so the app's database is as in production. `make up` then creates
+  # its user, project and DSN (deploy/compose/glitchtip/provision.py).
+  glitchtip-postgres:
+    image: docker.io/library/postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    # GlitchTip partitions its tables and asks for this.
+    command: ["postgres", "-c", "max_locks_per_transaction=512"]
+    environment:
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - glitchtip-data:/var/lib/postgresql
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  glitchtip:
+    image: docker.io/glitchtip/glitchtip:7.0.1@sha256:21e73ff06844268d9410c5bf3585fe125452608d1ff88f98d9a0405b9d9d2876
+    environment:
+      # Web server and worker in one process.
+      SERVER_ROLE: all_in_one
+      DATABASE_URL: postgres://postgres:postgres@glitchtip-postgres:5432/postgres
+      # No Valkey: Postgres holds its queue, cache and sessions.
+      VALKEY_URL: ""
+      GLITCHTIP_DOMAIN: http://localhost:8010
+      DEFAULT_FROM_EMAIL: glitchtip@garrison.invalid
+      EMAIL_URL: consolemail://
+      ENABLE_USER_REGISTRATION: "False"
+      GLITCHTIP_ENABLE_UPTIME: "False"
+    # SECRET_KEY, generated by `make certs`.
+    env_file:
+      - ./deploy/compose/.generated/glitchtip.env
+    ports:
+      - "127.0.0.1:8010:8000"
+    volumes:
+      - ./deploy/compose/.generated/glitchtip-password:/secrets/glitchtip-password:ro,z
+      - ./deploy/compose/.generated/glitchtip-api-token:/secrets/glitchtip-api-token:ro,z
+    depends_on:
+      glitchtip-postgres:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "python3", "healthcheck.py"]
+      interval: 2s
+      timeout: 6s
+      retries: 60
+
+  # ---------------------------------------------------------------------------------
+  # End-to-end stack (`make e2e`): the API as its production image, on its own Postgres
+  # and Valkey that keep nothing between runs. Host ports 18080 (API) and 18081 (the web
+  # app under test) keep it clear of a dev backend on 8080 and `make dev-web` on 8081.
+  # Host port 16060 is the API's pprof, for the goroutine leak check.
+  # Authelia, the telemetry stack and GlitchTip are shared with development.
+  postgres-e2e:
+    profiles: [e2e]
+    image: docker.io/library/postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    environment:
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - ./backend/db/bootstrap/roles.sql:/docker-entrypoint-initdb.d/roles.sql:ro,z
+    tmpfs:
+      - /var/lib/postgresql:mode=0777
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U garrison_app -d garrison"]
+      interval: 1s
+      timeout: 2s
+      retries: 60
+
+  valkey-e2e:
+    profiles: [e2e]
+    image: docker.io/valkey/valkey:9.2.2@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
+    command: ["valkey-server", "--aclfile", "/etc/valkey/users.acl", "--save", "", "--appendonly", "no"]
+    volumes:
+      - ./backend/db/bootstrap/valkey.acl:/etc/valkey/users.acl:ro,z
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETGID
+      - SETUID
+    healthcheck:
+      test: ["CMD", "env", "VALKEYCLI_AUTH=", "valkey-cli", "-h", "127.0.0.1", "--user", "probe", "-e", "ping"]
+      interval: 1s
+      timeout: 2s
+      retries: 60
+
+  migrate-e2e:
+    profiles: [e2e]
+    image: localhost/garrison-api:dev
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["migrate", "up"]
+    environment:
+      DATABASE_MIGRATE_URL: postgres://garrison_migrate:garrison_migrate@postgres-e2e:5432/garrison?sslmode=disable
+      ALLOW_INSECURE_DATASTORE_TLS: "true"
+    depends_on:
+      postgres-e2e:
+        condition: service_healthy
+    user: "65532:65532"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  backend-e2e:
+    profiles: [e2e]
+    image: localhost/garrison-api:dev
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      HTTP_ADDR: ":8080"
+      # pprof, for the goroutine leak check after a run (scripts/api-leak-check.sh).
+      DEBUG_ADDR: ":6060"
+      ALLOW_NON_LOOPBACK_DEBUG_ADDR: "true"
+      LOG_LEVEL: info
+      PUBLIC_BASE_URL: http://localhost:18080
+      CORS_ALLOWED_ORIGINS: http://localhost:18081
+      DATABASE_URL: postgres://garrison_app:garrison_app@postgres-e2e:5432/garrison?sslmode=disable
+      VALKEY_URL: redis://garrison:garrison@valkey-e2e:6379/0
+      AUTH_PASSWORD_ENABLED: "true"
+      AUTH_PASSWORD_SIGNUP_ENABLED: "true"
+      AUTH_BOOTSTRAP_ADMIN_USERNAME: admin
+      AUTH_BOOTSTRAP_ADMIN_PASSWORD: garrison-dev-password
+      AUTH_OIDC_ENABLED: "true"
+      OIDC_ISSUER_URL: https://authelia.localhost:9091
+      OIDC_CLIENT_ID: garrison
+      OIDC_CLIENT_SECRET: garrison-dev-client-secret
+      OIDC_CA_CERT_FILE: /etc/garrison/ca.crt
+      # Every end-to-end and load test signs in from the same address/user.
+      RATE_LIMIT_LOGIN: 200/1m
+      RATE_LIMIT_API: 10000/1m
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_SERVICE_NAME: garrison-api
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=e2e
+      OTEL_METRIC_EXPORT_INTERVAL: "5000"
+      # The release web build (`make -C frontend build-web`), served by the API on its
+      # own origin: http://localhost:18080. The build must be there when the API starts.
+      # `make api-fuzz` and `make load-test` need the API only: they empty E2E_WEB_DIR
+      # and mount an empty folder (E2E_WEB_BUILD), so no build has to exist.
+      WEB_DIR: ${E2E_WEB_DIR-/web}
+      # The app's diagnostics, for users who opted in, go to the collector and the
+      # GlitchTip of `make up` (project 1 and the fixed local key of
+      # deploy/compose/glitchtip/provision.py). `make api-fuzz` empties both: what a
+      # fuzzer sends is not for them.
+      DIAGNOSTICS_TRACES_URL: ${E2E_DIAGNOSTICS_TRACES_URL-http://otel-lgtm:4318/v1/traces}
+      DIAGNOSTICS_ERRORS_DSN: ${E2E_DIAGNOSTICS_ERRORS_DSN-http://6761727269734f6e8465766c6f630001@glitchtip:8000/1}
+    ports:
+      - "127.0.0.1:18080:8080"
+      - "127.0.0.1:16060:6060" # pprof
+    volumes:
+      - ./deploy/compose/.generated/ca.crt:/etc/garrison/ca.crt:ro,z
+      - ${E2E_WEB_BUILD-./frontend/build/web-release}:/web:ro,z
+    depends_on:
+      migrate-e2e:
+        condition: service_completed_successfully
+      valkey-e2e:
+        condition: service_healthy
+      authelia:
+        condition: service_healthy
+      otel-lgtm:
+        condition: service_healthy
+    user: "65532:65532"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "/api", "healthcheck"]
+      interval: 2s
+      timeout: 4s
+      retries: 30
+
+volumes:
+  postgres-data:
+  glitchtip-data:

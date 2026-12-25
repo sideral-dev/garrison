@@ -1,0 +1,48 @@
+# Git hooks. Installed by `make setup`.
+lefthook: .bin/lefthook
+
+# Each job runs only when the commit touches its files. The `check-fast` targets hold
+# every backend and frontend check that is quick and needs no containers or network.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: secrets
+      run: .bin/gitleaks git --pre-commit --staged --redact --no-banner
+    - name: api spec
+      glob: "api/**"
+      run: make --no-print-directory -C api check
+    - name: backend format
+      glob: "backend/**/*.go"
+      exclude: "backend/internal/gen/**"
+      root: backend/
+      run: ../.bin/golangci-lint fmt --diff {staged_files}
+    # The spec is an input of the generated server.
+    - name: backend generated code, lint, nilaway, dead code, migrations, unit tests
+      glob:
+        - "api/openapi.yaml"
+        - "backend/**"
+      run: make --no-print-directory -C backend check-fast
+    # The spec is an input of the generated API models; the repo's skills are linted
+    # by a frontend test.
+    - name: frontend generated code, pins, format, analysis, translations, dead code, tests
+      glob:
+        - "api/openapi.yaml"
+        - "frontend/**"
+        - ".agents/skills/**"
+      run: make --no-print-directory -C frontend check-fast
+    - name: repo policy
+      glob:
+        - "compose.yaml"
+        - "docs/plans/**"
+        - "scripts/**"
+      run: scripts/repo-policy-check.sh
+    - name: workflows
+      glob: ".github/**"
+      run: make --no-print-directory workflows-lint
+
+# Every check except e2e, the API fuzzer, the kind deploy and the image scan, which stay
+# in CI. It checks the working tree, so uncommitted changes count too.
+pre-push:
+  jobs:
+    - name: make check
+      run: make --no-print-directory check

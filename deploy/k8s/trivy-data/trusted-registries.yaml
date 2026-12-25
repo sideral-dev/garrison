@@ -1,0 +1,8 @@
+# The registries Trivy's check KSV-0125 accepts images from, in place of its built-in
+# list (Azure, AWS and Google registries only). `make k8s-check` fails on an image from
+# anywhere else. Adding a registry needs operator approval.
+# Trivy KSV-0125 matches registry hostnames only (not path prefixes like docker.io/library).
+ksv0125:
+  trusted_registries:
+    - docker.io
+    - ghcr.io

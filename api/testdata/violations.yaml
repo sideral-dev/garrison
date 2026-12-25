@@ -1,0 +1,62 @@
+# Deliberately breaks every garrison-* rule in ../ruleset.yaml once.
+# `make -C api lint-selftest` fails if a rule stops firing. Not a real API.
+openapi: 3.1.1
+info:
+  title: violations
+  version: 0.0.0
+paths:
+  /v1/no-trace:
+    get:
+      operationId: getNoTrace
+      responses:
+        "200": # garrison-trace-id-header (missing Trace-Id)
+          description: ok
+        default:
+          description: err
+          headers:
+            Trace-Id:
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+  /things/Some_Thing: # garrison-path-versioned, garrison-path-kebab-case
+    get:
+      operationId: Get_thing # garrison-operation-id-camel-case
+      responses: # garrison-default-response (no default)
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+        "400": # garrison-error-is-problem-json
+          description: bad
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+        "429": # garrison-429-retry-after (missing headers entirely)
+          description: slow down
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+        "503": # garrison-error-is-problem-json (non-/readyz 503 must be problem+json)
+          description: unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+components:
+  schemas:
+    Thing: # garrison-object-closed (no additionalProperties: false)
+      type: object
+      properties:
+        id: # garrison-id-is-uuid
+          type: string
+        created_on: # garrison-property-camel-case
+          type: string
+        updatedAt: # garrison-timestamp-is-date-time
+          type: string

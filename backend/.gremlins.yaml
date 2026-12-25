@@ -1,0 +1,13 @@
+# Mutation testing. Run with `make mutation`. Scheduled in CI, not a merge gate.
+# A mutant that survives is a line whose behaviour no test checks.
+unleash:
+  # Features are tested through internal/app, so the tests of dependent packages count.
+  cross-package: true
+  # Run only the tests that execute the mutated line.
+  test-selection: true
+  timeout-coefficient: 10
+  workers: 4
+  exclude-files:
+    - "internal/gen/.*"
+    - "internal/testenv/.*"
+    - "cmd/.*"

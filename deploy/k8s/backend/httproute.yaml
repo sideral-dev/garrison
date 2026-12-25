@@ -1,0 +1,35 @@
+# Exposes the web app and API on one origin through a Gateway API gateway, so cookies
+# stay same-origin and CORS_ALLOWED_ORIGINS remains empty. Replace the gateway reference
+# and hostname with yours.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: garrison-api
+  labels:
+    app.kubernetes.io/name: garrison-api
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateway-system
+      sectionName: https
+  hostnames:
+    - garrison.base-domain.invalid
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1/
+      backendRefs:
+        - name: garrison-api
+          port: 80
+      timeouts:
+        request: 20s
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: garrison-web
+          port: 80
+      timeouts:
+        request: 120s

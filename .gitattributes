@@ -1,0 +1,25 @@
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.icns binary
+*.ttf binary
+*.otf binary
+*.woff2 binary
+
+# Generated code: collapsed in diffs, excluded from language stats.
+backend/internal/gen/** linguist-generated=true
+frontend/lib/data/services/api/api_models.g.dart linguist-generated=true
+frontend/lib/l10n/app_localizations*.dart linguist-generated=true
+frontend/lib/l10n/app_en_XA.arb linguist-generated=true
+frontend/pubspec.lock linguist-generated=true
+# Installed by `make -C frontend skills` from their upstream sources.
+frontend/.agents/skills/** linguist-vendored=true
+frontend/.config/dart_skills/** linguist-generated=true
+frontend/web_fonts.lock linguist-generated=true
+frontend/android/gradle/verification-metadata.xml linguist-generated=true
+backend/go.sum linguist-generated=true
