@@ -228,7 +228,9 @@ void main() {
         await tester.tap(find.byKey(Keys.serverSubmit));
         await tester.waitFor(find.byKey(Keys.signInCard));
         expect(find.byKey(Keys.serverCard), findsNothing);
-        expect(tester.textOf(Keys.signInServer), 'Server: ${apiUrl.host}');
+        final expectedServer =
+            '${apiUrl.authority}${apiUrl.path == '/' ? '' : apiUrl.path}';
+        expect(tester.textOf(Keys.signInServer), 'Server: $expectedServer');
 
         // The app talks to the server that was named.
         await tester.submitPassword();
