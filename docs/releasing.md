@@ -1,106 +1,117 @@
 # GitHub setup and releasing
 
 Publishing a GitHub Release (`v*`) builds and pushes multi-arch (`linux/amd64`,
-`linux/arm64`) images to `ghcr.io/sideral-dev/garrison/api` and `ghcr.io/sideral-dev/garrison/web`
-(keylessly signed with Cosign and attested with GitHub build provenance and CycloneDX
-SBOMs), builds Flutter release bundles for web, Android, Linux, Windows and macOS
-(plus an unsigned iOS compile check), and attaches all artifacts with `SHA256SUMS.txt`
-to the GitHub Release.
+`linux/arm64`) images to `ghcr.io/sideral-dev/garrison/api` and
+`ghcr.io/sideral-dev/garrison/web` (keylessly signed with Cosign and attested with GitHub
+build provenance and CycloneDX SBOMs), builds Flutter release bundles for web, Android,
+Linux, Windows, and macOS (plus an unsigned iOS compile check), and attaches all
+artifacts with `SHA256SUMS.txt` to the GitHub Release.
 
-This guide covers configuring the GitHub repository, creating the optional Android
-signing secrets, running a release dry run, and publishing releases.
+Follow these steps in order when setting up a new GitHub repository for garrison.
 
-## 1. Repository settings
+> [!NOTE]
+> On GitHub Free, Rulesets, Secret protection / Push protection, and Release Artifact
+> Attestations (`actions/attest-build-provenance`, `actions/attest-sbom`) require a
+> **public** repository (or a GitHub Team / Enterprise plan for private repositories).
+
+---
+
+## 1. Organization settings
+
+Skip this section if you host the repository under a personal account instead of a GitHub
+organization (and apply the **Actions → General** settings directly in Step 2).
 
 ### Actions permissions
 
-In **Settings → Actions → General**:
+Go to **Organization → Settings → Actions → General**:
 
-- **Workflow permissions**: keep **Read repository contents and packages permissions**.
-  Every workflow declares `permissions: {}` at the top level and requests write/OIDC
-  permissions only on the specific jobs that publish packages, attestations, or release
-  assets.
-- **Fork pull request workflows** (public repositories): select **Require approval for all
-  outside collaborators** (stronger than *first-time contributors only*, so even someone
-  who had a previous PR merged still needs maintainer approval before running code on
-  Actions runners).
+1. **Policies**: choose **All repositories** (or **Selected repositories** and pick
+   `garrison`).
+2. Select **Allow sideral-dev, and select non-sideral-dev, actions and reusable
+   workflows**:
+   - Check **Allow actions created by GitHub** (covers `actions/checkout`,
+     `actions/setup-go`, `actions/upload-artifact`, `actions/download-artifact`,
+     `actions/attest-build-provenance`, and `actions/attest-sbom`).
+   - Leave **Allow actions by Marketplace verified creators** unchecked.
+   - Under **Allow specified actions and reusable workflows**, add:
+     ```text
+     sigstore/cosign-installer@*
+     ```
+   - *(Alternatively, **Allow all actions and reusable workflows** also works if you do
+     not want to maintain an org-wide allowlist.)*
+3. Check **Require actions to be pinned to a full-length commit SHA** (every workflow
+   action in this repo is SHA-pinned; if GitHub's own `actions/attest-*` composite
+   actions ever reject a nested tag during a release, uncheck this box).
+4. Click **Save**.
 
-### Code security and tag protection (public repositories)
+On the same **Organization → Settings → Actions → General** page:
 
-In **Settings → Code security** (free for public repositories):
+- **Workflow permissions**: select **Read repository contents and packages permissions**,
+  leave **Allow GitHub Actions to create and approve pull requests** unchecked, and click
+  **Save**. Every workflow declares `permissions: {}` at the top level and grants
+  write/OIDC permissions only to the specific jobs that publish packages, attestations,
+  or release assets.
+- **Fork pull request workflows from outside collaborators** (public repositories):
+  select **Require approval for all outside collaborators** and click **Save** (stronger
+  than *first-time contributors only*, so even someone with a previously merged PR needs
+  maintainer approval before running code on Actions runners).
 
-- Enable **Secret scanning** and **Push protection**.
+### Package creation
 
-In **Settings → Rules → Rulesets → New tag ruleset** (optional, once you start releasing):
+Go to **Organization → Settings → Packages**:
 
-- Target `v*` and enable **Restrict deletions** and **Block force pushes** so published
-  release tags remain immutable.
+- Under **Package creation**, check **Public** (and **Private** if you also publish
+  private packages in other repositories).
 
-### Reviewing untrusted pull requests
+---
 
-The workflows are structured so untrusted fork PRs stay isolated:
+## 2. Repository settings
 
-- None of the workflows use `pull_request_target` or `workflow_run`; only
-  `.github/workflows/ci.yml` runs on `pull_request`.
-- `ci.yml` runs with `permissions: contents: read`, `persist-credentials: false`, SHA-pinned
-  Actions, and zero secrets (`GARRISON_ANDROID_*` secrets are referenced only in
-  `.github/workflows/release.yml`, which never runs on PRs).
-- Outside contributors cannot merge PRs or enable GitHub auto-merge; Renovate's `automerge`
-  applies only to `ghcr.io/sideral-dev/garrison/**` image updates opened by the Renovate app.
+### Pull requests
 
-Still, always review the diff before clicking **Approve and run** on a fork PR (especially
-changes to `.github/workflows/`, `Makefile`, `scripts/`, `tools.mk`, or Gradle/Xcode build
-files), and before merging to `main` — anything merged to `main` runs with release signing
-secrets on the next published release.
+Go to **Repository → Settings → General → Pull Requests**:
 
-### Pull requests and Renovate
+- Check **Allow auto-merge** (required for Renovate to auto-merge
+  `ghcr.io/sideral-dev/garrison/**` digest updates in `deploy/k8s/` once CI passes).
+- Check **Automatically delete head branches**.
 
-In **Settings → General → Pull Requests**:
+### Actions permissions
 
-- Enable **Allow auto-merge** (required for Renovate to auto-merge `garrison container images`
-  digest updates in `deploy/k8s/` once CI passes).
-- Enable **Automatically delete head branches**.
+Go to **Repository → Settings → Actions → General**:
 
-Install the [Renovate GitHub App](https://github.com/apps/renovate) and grant it access
-to this repository; it reads `renovate.json` automatically.
+- If the repository belongs to an organization configured in Step 1, these settings are
+  already inherited from the organization — leave them as-is.
+- If the repository belongs to a personal account, apply the same **Actions permissions**,
+  **Workflow permissions**, and **Fork pull request workflows** settings from Step 1 here.
 
-### Branch ruleset on `main`
+### Secret protection
 
-After your first push to `main` completes a `CI` run (so the check names appear in
-GitHub's picker), go to **Settings → Rules → Rulesets → New branch ruleset**:
+Go to **Repository → Settings → Advanced Security → Secret protection**:
 
-- **Target**: Default branch (`main`)
-- Enable **Restrict deletions** and **Block force pushes**.
-- Enable **Require a pull request before merging** (set required approvals to `0` for a
-  solo maintainer who merges after CI, or `1+` for a team).
-- Enable **Require status checks to pass** and add the checks from `.github/workflows/ci.yml`:
-  - `API contract`
-  - `Backend`
-  - `Frontend`
-  - `Android build`
-  - `End-to-end and API fuzzing`
-  - `API load test`
-  - `Benchmarks against the target branch`
-  - `Kubernetes example`
-  - `Container image`
-  - `Secrets and workflows`
+- Enable **Secret protection**.
+- Once **Push protection** appears, enable **Push protection**.
+- Leave **Dependabot version updates** disabled — Renovate handles updates with the 7-day
+  release-age cooldown.
 
-## 2. Optional Actions variables (custom App ID)
+---
 
-In **Settings → Secrets and variables → Actions → Variables**:
+## 3. Actions variables and secrets
+
+### Optional Actions variables (custom App ID)
+
+Go to **Repository → Settings → Secrets and variables → Actions → Variables**:
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `GARRISON_APP_ID` | `dev.sideral.garrison` | Reverse-domain application/bundle ID for Android, Linux, macOS, and iOS release builds |
-| `GARRISON_AUTH_CALLBACK_SCHEME` | `GARRISON_APP_ID` | Custom OIDC callback URI scheme (RFC 8252 section 7.1). Set separately only if you want a custom-signed build to use a different scheme (for example `dev.sideral.garrison` to talk to unmodified servers) |
+| `GARRISON_AUTH_CALLBACK_SCHEME` | `GARRISON_APP_ID` | Custom OIDC callback URI scheme (RFC 8252 section 7.1). Set separately only if a custom-signed build should use a different callback scheme (for example `dev.sideral.garrison` to talk to unmodified servers) |
 
-Leave both unset if you want the defaults.
+Leave both unset to use the defaults.
 
-## 3. Actions secrets (Android release signing)
+### Actions secrets (Android release signing)
 
-Manual `workflow_dispatch` dry runs opt into debug signing when these secrets are unset,
-but publishing a `v*` GitHub Release requires them. Configure them before publishing an
-Android release or uploading to Google Play.
+Publishing a `v*` GitHub Release requires the Android signing secrets below (manual
+`workflow_dispatch` dry runs fall back to debug signing when they are unset).
 
 > [!CAUTION]
 > Generate the keystore **outside** the repository and back it up (together with its
@@ -108,95 +119,180 @@ Android release or uploading to Google Play.
 > signing key prevents shipping updates to existing Android installs under the same
 > `applicationId`.
 
-### Generate the keystore
+1. **Generate the keystore** using JDK 17's `keytool` (on macOS with Homebrew OpenJDK 17:
+   `/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home/bin/keytool`):
 
-Using JDK 17's `keytool` (on macOS with Homebrew OpenJDK 17:
-`/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home/bin/keytool`):
+   ```sh
+   keytool -genkeypair \
+     -v \
+     -storetype PKCS12 \
+     -keystore ~/garrison-release.jks \
+     -alias garrison \
+     -keyalg RSA \
+     -keysize 4096 \
+     -validity 10000
+   ```
 
-```sh
-keytool -genkeypair \
-  -v \
-  -storetype PKCS12 \
-  -keystore ~/garrison-release.jks \
-  -alias garrison \
-  -keyalg RSA \
-  -keysize 4096 \
-  -validity 10000
-```
+   - Choose a strong password and store it in your password manager (with `PKCS12`, the
+     keystore password and key password are the same).
+   - Fill in the certificate subject prompts (for example `CN=Garrison` or your
+     name/organization).
+   - If `keytool` reports `alias <garrison> already exists` from an earlier unpublished
+     keystore and you want to start fresh with a new password, remove the old file first
+     (`rm -f ~/garrison-release.jks`) and re-run the command above.
 
-- Choose a strong password (store it in your password manager). With `PKCS12`, the
-  keystore password and key password are the same.
-- Fill in the certificate subject prompts (for example `CN=Garrison` or your
-  name/organization).
+2. **Verify the single-line base64 round-trip and encode**:
 
-### Base64-encode and verify round-trip
+   ```sh
+   base64 < ~/garrison-release.jks | tr -d '\n' | base64 -d > /tmp/verify.jks
+   keytool -list -keystore /tmp/verify.jks
+   rm -f /tmp/verify.jks
 
-Encode as a single line with no line breaks:
+   # macOS (copies directly to clipboard):
+   base64 < ~/garrison-release.jks | tr -d '\n' | pbcopy
 
-```sh
-# macOS (copies directly to clipboard):
-base64 < ~/garrison-release.jks | tr -d '\n' | pbcopy
+   # Linux (prints single-line base64):
+   base64 -w 0 ~/garrison-release.jks
+   ```
 
-# Linux (prints single-line base64):
-base64 -w 0 ~/garrison-release.jks
-```
+3. **Add the 4 secrets in GitHub** under **Repository → Settings → Secrets and variables
+   → Actions → Secrets → New repository secret**:
 
-Verify the encoded value decodes cleanly before deleting the local file:
+   | Secret | Value |
+   |---|---|
+   | `GARRISON_ANDROID_KEYSTORE_BASE64` | Single-line base64 output from above |
+   | `GARRISON_ANDROID_KEYSTORE_PASSWORD` | Keystore password |
+   | `GARRISON_ANDROID_KEY_ALIAS` | Alias passed to `-alias` (for example `garrison`) |
+   | `GARRISON_ANDROID_KEY_PASSWORD` | Key password (same as keystore password for `PKCS12`) |
 
-```sh
-base64 < ~/garrison-release.jks | tr -d '\n' | base64 -d > /tmp/verify.jks
-keytool -list -keystore /tmp/verify.jks
-rm -f /tmp/verify.jks
-```
+4. **Remove the local keystore** once it is backed up in your password manager and saved
+   in GitHub Secrets (unless you also sign release builds locally via
+   `GARRISON_ANDROID_KEYSTORE_PATH`):
 
-### Add the secrets in GitHub
-
-In **Settings → Secrets and variables → Actions → Secrets → New repository secret**, add:
-
-| Secret | Value |
-|---|---|
-| `GARRISON_ANDROID_KEYSTORE_BASE64` | Single-line base64 output from above |
-| `GARRISON_ANDROID_KEYSTORE_PASSWORD` | Keystore password |
-| `GARRISON_ANDROID_KEY_ALIAS` | Alias passed to `-alias` (for example `garrison`) |
-| `GARRISON_ANDROID_KEY_PASSWORD` | Key password (same as keystore password for `PKCS12`) |
-
-Once backed up in your password manager and saved in GitHub Secrets, remove
-`~/garrison-release.jks` from disk unless you also sign release builds locally via
-`GARRISON_ANDROID_KEYSTORE_PATH`.
+   ```sh
+   rm -f ~/garrison-release.jks
+   ```
 
 Container images, Cosign signatures, build provenance attestations, SBOM attestations,
 and GitHub Release uploads use `GITHUB_TOKEN` and GitHub OIDC — no extra secrets are
 needed.
 
-## 4. First push, dry run, and release
+---
 
-1. **Initial commit and push to `main`**:
-   Check `git status --short` first to confirm no stray build or scratch files are untracked, then commit and push:
-   ```sh
-   git status --short
-   git add -A
-   git commit -m "Initial commit"
-   make secrets-scan
-   git push -u origin main
-   ```
-   Wait for the `CI` workflow to pass on `main`.
-2. **Dry-run the release pipeline**:
-   In GitHub, open **Actions → Release → Run workflow** (`workflow_dispatch`). This runs
-   every release build and vulnerability scan (API image, web image, signed Android
-   APK/AAB, Linux, Windows, macOS, and unsigned iOS compile check) without pushing to
-   GHCR or creating a release.
-3. **Publish a release**:
-   Go to **Releases → Draft a new release**, create a tag matching `v*` (for example
-   `v0.1.0`), and click **Publish release**. `.github/workflows/release.yml` will build,
-   scan, sign, attest, and publish the container images and release archives with
-   `SHA256SUMS.txt`.
-4. **Make GHCR packages public (one-time after the first release)**:
-   New container packages on personal GitHub accounts default to private. After the first
-   release finishes:
-   - Open your GitHub profile → **Packages** → `garrison/api` → **Package settings** →
-     **Danger Zone → Change visibility → Public** (and confirm the package is connected
-     to this repository).
-   - Repeat for `garrison/web`.
+## 4. Install Renovate
 
-   Once public, Renovate will open an auto-merging PR to pin the newly published digests
-   in `deploy/k8s/`.
+1. Open the [Renovate GitHub App](https://github.com/apps/renovate) and click **Install**.
+2. Choose the `sideral-dev` organization (or your personal account).
+3. Select **Only select repositories** → `garrison` (or **All repositories**) and click
+   **Install**.
+
+Renovate reads `renovate.json` automatically — no extra dashboard configuration is needed.
+
+---
+
+## 5. First push to `main`
+
+Confirm the working tree is clean and passes local checks before pushing:
+
+```sh
+git status --short
+make check
+git push -u origin main
+```
+
+Open **Actions → CI** in GitHub and wait for the first run on `main` to pass (this
+registers the status check names so you can pick them in Step 6).
+
+---
+
+## 6. Branch and tag rulesets
+
+### Branch ruleset on `main`
+
+After the first `CI` run finishes, go to **Repository → Settings → Rules → Rulesets → New
+ruleset → New branch ruleset**:
+
+1. **Ruleset Name**: `Protect main`
+2. **Enforcement status**: **Active**
+3. **Target branches**: **Add target → Include default branch**
+4. **Branch rules** — check:
+   - **Restrict deletions**
+   - **Block force pushes**
+   - **Require a pull request before merging** — set **Required approvals** to `0` for a
+     solo maintainer who merges after CI, or `1+` for a team.
+   - **Require status checks to pass** — check **Require branches to be up to date before
+     merging**, click **Add checks**, and add the 9 checks from
+     `.github/workflows/ci.yml` that run on `main`:
+     - `API contract`
+     - `Backend`
+     - `Frontend`
+     - `Android build`
+     - `End-to-end and API fuzzing`
+     - `API load test`
+     - `Kubernetes example`
+     - `Container image`
+     - `Secrets and workflows`
+5. Click **Create**.
+
+> [!NOTE]
+> `Benchmarks against the target branch` runs only on `pull_request`, so GitHub's check
+> picker lists it after your first pull request runs. Edit the `Protect main` ruleset
+> after your first PR to add it as the 10th required check.
+
+### Tag ruleset for releases
+
+Go to **Repository → Settings → Rules → Rulesets → New ruleset → New tag ruleset**:
+
+1. **Ruleset Name**: `Protect release tags`
+2. **Enforcement status**: **Active**
+3. **Target tags**: **Add target → Include by pattern** → enter `v*`
+4. **Tag rules** — check:
+   - **Restrict deletions**
+   - **Block force pushes**
+5. Click **Create**.
+
+---
+
+## 7. Dry run, first release, and GHCR package visibility
+
+1. **Dry-run the release pipeline**:
+   Open **Actions → Release → Run workflow** (`workflow_dispatch`) on `main` and click
+   **Run workflow**. This runs every container scan and multi-platform release build (API
+   image, web image, Android APK/AAB, Linux, Windows, macOS, and unsigned iOS compile
+   check) without pushing to GHCR or creating a release.
+2. **Publish your first release**:
+   Go to **Releases → Draft a new release**, choose **Create new tag** matching `v*` (for
+   example `v0.1.0`) targeting `main`, and click **Publish release**.
+   `.github/workflows/release.yml` builds, scans, signs, attests, and publishes the
+   container images and release archives with `SHA256SUMS.txt`.
+3. **Make GHCR packages public (one-time after the first release)**:
+   - Open your organization's **Packages** tab (`https://github.com/orgs/sideral-dev/packages`,
+     or your profile **Packages** tab on a personal account) and select `garrison/api` →
+     **Package settings**:
+     - Under **Manage Actions access**, confirm `sideral-dev/garrison` is listed with
+       **Write** role.
+     - Under **Danger Zone → Change package visibility**, select **Public**.
+   - Repeat both steps for `garrison/web`.
+
+   Once both packages are public, Renovate opens an auto-merging PR to pin the newly
+   published digests in `deploy/k8s/`.
+
+---
+
+## Reviewing untrusted pull requests
+
+The workflows are structured so untrusted fork PRs stay isolated:
+
+- None of the workflows use `pull_request_target` or `workflow_run`; only
+  `.github/workflows/ci.yml` runs on `pull_request`.
+- `ci.yml` runs with `permissions: contents: read`, `persist-credentials: false`,
+  SHA-pinned Actions, and zero secrets (`GARRISON_ANDROID_*` secrets are referenced only
+  in `.github/workflows/release.yml`, which never runs on PRs).
+- Outside contributors cannot merge PRs or enable GitHub auto-merge; Renovate's
+  `automerge` applies only to `ghcr.io/sideral-dev/garrison/**` image updates opened by
+  the Renovate app.
+
+Still, always review the diff before clicking **Approve and run** on a fork PR
+(especially changes to `.github/workflows/`, `Makefile`, `scripts/`, `tools.mk`, or
+Gradle/Xcode build files), and before merging to `main` — anything merged to `main` runs
+with release signing secrets on the next published release.
