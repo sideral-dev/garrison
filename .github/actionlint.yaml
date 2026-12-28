@@ -1,0 +1,6 @@
+# actionlint v1.7.12 predates GitHub's ubuntu-26.04 and xcode-27 GA runner labels.
+# Remove once an actionlint release includes them in its built-in label list.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
+    - xcode-27

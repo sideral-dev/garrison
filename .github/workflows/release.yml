@@ -25,7 +25,7 @@ env:
 jobs:
   api-image:
     name: API container image
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 25
     permissions:
       contents: read
@@ -132,7 +132,7 @@ jobs:
 
   web-build:
     name: Web release build
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 25
     permissions:
       contents: read
@@ -170,7 +170,7 @@ jobs:
   web-image:
     name: Web container image
     needs: [web-build]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 25
     permissions:
       contents: read
@@ -281,7 +281,7 @@ jobs:
 
   android:
     name: Android release build
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
       contents: read
@@ -344,7 +344,7 @@ jobs:
 
   linux:
     name: Linux desktop release build
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
       contents: read
@@ -425,7 +425,7 @@ jobs:
 
   macos-ios:
     name: macOS release & iOS build check
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 35
     permissions:
       contents: read
@@ -475,7 +475,7 @@ jobs:
     name: Publish GitHub Release assets
     needs: [api-image, web-build, web-image, android, linux, windows, macos-ios]
     if: github.event_name == 'release'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: write
