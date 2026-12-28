@@ -599,6 +599,15 @@ Future<WebDriver> _connect(
             'args': [
               '--headless=new',
               '--window-size=1280,800',
+              // Headless Linux runners have no GPU, and Chrome disables software
+              // WebGL unless SwiftShader is opted in; skwasm requires WebGL
+              // (same flags as Flutter's own `web_driver_service.dart`).
+              if (Platform.isLinux) ...[
+                '--use-gl=angle',
+                '--use-angle=swiftshader',
+                '--enable-unsafe-swiftshader',
+                '--disable-gpu-sandbox',
+              ],
               // Chrome contacts nothing on its own account: no component updates,
               // no time service, no hints, no device discovery.
               '--disable-component-update',
