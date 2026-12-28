@@ -209,7 +209,7 @@ registers the status check names so you can pick them in Step 6).
 
 ### Branch ruleset on `main`
 
-After the first `CI` run finishes, go to **Repository → Settings → Rules → Rulesets → New
+After the first `CI` run finishes, go to **Repository → Settings → Rulesets → Rulesets → New
 ruleset → New branch ruleset**:
 
 1. **Ruleset Name**: `Protect main`
@@ -241,7 +241,7 @@ ruleset → New branch ruleset**:
 
 ### Tag ruleset for releases
 
-Go to **Repository → Settings → Rules → Rulesets → New ruleset → New tag ruleset**:
+Go to **Repository → Settings → Rulesets → Rulesets → New ruleset → New tag ruleset**:
 
 1. **Ruleset Name**: `Protect release tags`
 2. **Enforcement status**: **Active**
