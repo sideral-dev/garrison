@@ -429,7 +429,22 @@ Future<void> _expectFallbackFontsOnDemand(
   // Japanese and Arabic: neither is in Roboto.
   final field = await driver.findElement(const By.cssSelector('input'));
   await field.click();
-  await field.sendKeys('日本語 مرحبا');
+  await _waitFor(
+    () async =>
+        await driver.execute(
+          'return document.activeElement?.tagName === "INPUT";',
+          [],
+        ) ==
+        true,
+    'clicking the input did not focus a text field',
+  );
+  // WebDriver `sendKeys` relies on OS keyboard layout mappings, which drop
+  // non-ASCII characters in headless Chrome on Linux. CDP `Input.insertText`
+  // commits Unicode text directly to the focused input on every platform.
+  final _ = await driver.postRequest('goog/cdp/execute', {
+    'cmd': 'Input.insertText',
+    'params': {'text': '日本語 مرحبا'},
+  });
   await _waitFor(
     () async => (await fetchedFonts()).isNotEmpty,
     'no fallback font was fetched for text the bundled font lacks',
