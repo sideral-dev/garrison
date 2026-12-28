@@ -7,7 +7,7 @@ import (
 
 	"github.com/oapi-codegen/runtime"
 
-	"github.com/gjpin/garrison/backend/internal/platform/httpserver"
+	"github.com/sideral-dev/garrison/backend/internal/platform/httpserver"
 )
 
 func TestGeneratedCodeUsesJSONv2(t *testing.T) {

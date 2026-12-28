@@ -6,7 +6,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/gjpin/garrison/backend/internal/gen/api"
+	"github.com/sideral-dev/garrison/backend/internal/gen/api"
 )
 
 // Benchmarks of the session token, which every signed-in request pays for, and of the

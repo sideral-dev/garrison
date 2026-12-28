@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/gjpin/garrison/backend/internal/testenv"
+	"github.com/sideral-dev/garrison/backend/internal/testenv"
 )
 
 func TestFakeOIDCTokenConcurrentSet(t *testing.T) {

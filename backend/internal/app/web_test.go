@@ -12,11 +12,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gjpin/garrison/backend/internal/app"
-	"github.com/gjpin/garrison/backend/internal/gen/api"
-	"github.com/gjpin/garrison/backend/internal/platform/clock/clocktest"
-	"github.com/gjpin/garrison/backend/internal/platform/config"
-	"github.com/gjpin/garrison/backend/internal/testenv"
+	"github.com/sideral-dev/garrison/backend/internal/app"
+	"github.com/sideral-dev/garrison/backend/internal/gen/api"
+	"github.com/sideral-dev/garrison/backend/internal/platform/clock/clocktest"
+	"github.com/sideral-dev/garrison/backend/internal/platform/config"
+	"github.com/sideral-dev/garrison/backend/internal/testenv"
 )
 
 const webPage = "<!doctype html><title>garrison</title>"

@@ -82,10 +82,10 @@ kind: Kustomization
 resources:
   - ../base
 images:
-  - name: ghcr.io/gjpin/garrison/api
+  - name: ghcr.io/sideral-dev/garrison/api
     newName: localhost/garrison-api
     newTag: dev
-  - name: ghcr.io/gjpin/garrison/web
+  - name: ghcr.io/sideral-dev/garrison/web
     newName: localhost/garrison-web
     newTag: dev
 patches:

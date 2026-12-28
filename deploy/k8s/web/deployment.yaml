@@ -63,7 +63,7 @@ spec:
       containers:
         - name: web
           # Updated by Renovate once a release is published to GHCR.
-          image: ghcr.io/gjpin/garrison/web:0.1.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          image: ghcr.io/sideral-dev/garrison/web:0.1.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
           args: ["serve"]
           ports:
             - name: http

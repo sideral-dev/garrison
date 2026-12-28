@@ -12,8 +12,8 @@ import (
 	tcvalkey "github.com/testcontainers/testcontainers-go/modules/valkey"
 	valkeygo "github.com/valkey-io/valkey-go"
 
-	"github.com/gjpin/garrison/backend/db"
-	"github.com/gjpin/garrison/backend/internal/platform/valkey"
+	"github.com/sideral-dev/garrison/backend/db"
+	"github.com/sideral-dev/garrison/backend/internal/platform/valkey"
 )
 
 // ValkeyImage is the same image and digest as in compose.yaml.

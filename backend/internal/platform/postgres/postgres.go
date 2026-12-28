@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/gjpin/garrison/backend/internal/platform/tlsconfig"
+	"github.com/sideral-dev/garrison/backend/internal/platform/tlsconfig"
 )
 
 // Server-side limits applied to every connection of the application role.

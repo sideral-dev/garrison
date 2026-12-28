@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gjpin/garrison/backend/internal/platform/httpserver"
+	"github.com/sideral-dev/garrison/backend/internal/platform/httpserver"
 )
 
 func TestExecuteUsageErrors(t *testing.T) {

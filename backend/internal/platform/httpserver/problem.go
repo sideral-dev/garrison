@@ -13,9 +13,9 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/gjpin/garrison/backend/internal/gen/api"
-	"github.com/gjpin/garrison/backend/internal/platform/apierror"
-	"github.com/gjpin/garrison/backend/internal/platform/telemetry"
+	"github.com/sideral-dev/garrison/backend/internal/gen/api"
+	"github.com/sideral-dev/garrison/backend/internal/platform/apierror"
+	"github.com/sideral-dev/garrison/backend/internal/platform/telemetry"
 )
 
 // statusClientClosedRequest is logged when the client went away before the response.

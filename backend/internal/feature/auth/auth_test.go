@@ -17,13 +17,13 @@ import (
 
 	valkeygo "github.com/valkey-io/valkey-go"
 
-	"github.com/gjpin/garrison/backend/internal/feature/user"
-	"github.com/gjpin/garrison/backend/internal/gen/api"
-	"github.com/gjpin/garrison/backend/internal/platform/apierror"
-	"github.com/gjpin/garrison/backend/internal/platform/clock/clocktest"
-	"github.com/gjpin/garrison/backend/internal/platform/ratelimit"
-	"github.com/gjpin/garrison/backend/internal/platform/secret"
-	"github.com/gjpin/garrison/backend/internal/testenv"
+	"github.com/sideral-dev/garrison/backend/internal/feature/user"
+	"github.com/sideral-dev/garrison/backend/internal/gen/api"
+	"github.com/sideral-dev/garrison/backend/internal/platform/apierror"
+	"github.com/sideral-dev/garrison/backend/internal/platform/clock/clocktest"
+	"github.com/sideral-dev/garrison/backend/internal/platform/ratelimit"
+	"github.com/sideral-dev/garrison/backend/internal/platform/secret"
+	"github.com/sideral-dev/garrison/backend/internal/testenv"
 )
 
 func TestMain(m *testing.M) { testenv.Run(m) }

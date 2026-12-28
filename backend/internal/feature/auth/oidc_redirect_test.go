@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gjpin/garrison/backend/internal/gen/api"
-	"github.com/gjpin/garrison/backend/internal/platform/apierror"
-	"github.com/gjpin/garrison/backend/internal/platform/clock/clocktest"
-	"github.com/gjpin/garrison/backend/internal/platform/ratelimit"
-	"github.com/gjpin/garrison/backend/internal/testenv"
+	"github.com/sideral-dev/garrison/backend/internal/gen/api"
+	"github.com/sideral-dev/garrison/backend/internal/platform/apierror"
+	"github.com/sideral-dev/garrison/backend/internal/platform/clock/clocktest"
+	"github.com/sideral-dev/garrison/backend/internal/platform/ratelimit"
+	"github.com/sideral-dev/garrison/backend/internal/testenv"
 )
 
 // The exact address a flow returns to. The app is written against these strings.

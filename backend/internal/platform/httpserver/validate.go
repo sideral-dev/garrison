@@ -23,8 +23,8 @@ import (
 	"github.com/getkin/kin-openapi/openapi3filter"
 	nethttpmiddleware "github.com/oapi-codegen/nethttp-middleware"
 
-	"github.com/gjpin/garrison/backend/internal/gen/api"
-	"github.com/gjpin/garrison/backend/internal/platform/apierror"
+	"github.com/sideral-dev/garrison/backend/internal/gen/api"
+	"github.com/sideral-dev/garrison/backend/internal/platform/apierror"
 )
 
 // maxFieldErrors caps how many field errors one response lists.

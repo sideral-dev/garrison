@@ -26,7 +26,7 @@ import (
 )
 
 // Scope is the instrumentation scope name used by this service's own spans and metrics.
-const Scope = "github.com/gjpin/garrison/backend"
+const Scope = "github.com/sideral-dev/garrison/backend"
 
 // Options configures Setup.
 type Options struct {

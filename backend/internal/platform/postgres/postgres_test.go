@@ -11,9 +11,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/gjpin/garrison/backend/db"
-	"github.com/gjpin/garrison/backend/internal/platform/postgres"
-	"github.com/gjpin/garrison/backend/internal/testenv"
+	"github.com/sideral-dev/garrison/backend/db"
+	"github.com/sideral-dev/garrison/backend/internal/platform/postgres"
+	"github.com/sideral-dev/garrison/backend/internal/testenv"
 )
 
 func TestMain(m *testing.M) { testenv.Run(m) }

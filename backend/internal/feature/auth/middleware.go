@@ -10,10 +10,10 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
-	"github.com/gjpin/garrison/backend/internal/gen/api"
-	"github.com/gjpin/garrison/backend/internal/platform/apierror"
-	"github.com/gjpin/garrison/backend/internal/platform/authz"
-	"github.com/gjpin/garrison/backend/internal/platform/httpserver"
+	"github.com/sideral-dev/garrison/backend/internal/gen/api"
+	"github.com/sideral-dev/garrison/backend/internal/platform/apierror"
+	"github.com/sideral-dev/garrison/backend/internal/platform/authz"
+	"github.com/sideral-dev/garrison/backend/internal/platform/httpserver"
 )
 
 // CookieName is the session cookie. The __Host- prefix makes browsers refuse it unless

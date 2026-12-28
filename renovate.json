@@ -251,7 +251,7 @@
         "docker"
       ],
       "matchPackageNames": [
-        "ghcr.io/gjpin/garrison/**"
+        "ghcr.io/sideral-dev/garrison/**"
       ],
       "groupName": "garrison container images",
       "minimumReleaseAge": "0 days",

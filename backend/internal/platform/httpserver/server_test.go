@@ -13,7 +13,7 @@ import (
 
 	"go.uber.org/goleak"
 
-	"github.com/gjpin/garrison/backend/internal/platform/httpserver"
+	"github.com/sideral-dev/garrison/backend/internal/platform/httpserver"
 )
 
 func TestRunServesAndDrainsOnShutdown(t *testing.T) {

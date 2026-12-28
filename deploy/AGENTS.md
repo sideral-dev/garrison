@@ -79,7 +79,7 @@
   is commented out in the ConfigMap and enabled explicitly inside `scripts/k8s-smoke.sh`
   for the throwaway in-cluster smoke test.
 - The web app runs as a separate distroless Deployment (`deploy/k8s/web/`, zero egress,
-  `ghcr.io/gjpin/garrison/web`) behind the same `HTTPRoute` origin (`/` → `garrison-web`,
+  `ghcr.io/sideral-dev/garrison/web`) behind the same `HTTPRoute` origin (`/` → `garrison-web`,
   `/v1/` → `garrison-api`), so cookies stay same-origin and `CORS_ALLOWED_ORIGINS` stays
   empty.
 - Placeholder hosts are on `base-domain.invalid`. Images are pinned by digest; `garrison/api`

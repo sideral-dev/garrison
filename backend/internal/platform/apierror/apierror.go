@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/gjpin/garrison/backend/internal/gen/api"
+	"github.com/sideral-dev/garrison/backend/internal/gen/api"
 )
 
 // Error is a failure with a stable, machine-readable code from the API contract.

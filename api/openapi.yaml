@@ -7,7 +7,7 @@ info:
     truth: the Go server interface and the app's Dart models are generated from it.
   contact:
     name: garrison
-    url: https://github.com/gjpin/garrison
+    url: https://github.com/sideral-dev/garrison
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary

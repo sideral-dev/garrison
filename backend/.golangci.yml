@@ -23,7 +23,7 @@ formatters:
       sections:
         - standard
         - default
-        - prefix(github.com/gjpin/garrison)
+        - prefix(github.com/sideral-dev/garrison)
   exclusions:
     generated: strict
     paths:
@@ -146,6 +146,10 @@ linters:
         - name: defer
         - name: early-return
         - name: use-any
+    # The GitHub organization name is sideral-dev (Portuguese/Spanish spelling, not English "sidereal").
+    misspell:
+      ignore-rules:
+        - sideral
     # musttag knows only encoding/json by default.
     musttag:
       functions:
@@ -211,9 +215,9 @@ linters:
           files:
             - "**/internal/platform/**"
           deny:
-            - pkg: github.com/gjpin/garrison/backend/internal/feature
+            - pkg: github.com/sideral-dev/garrison/backend/internal/feature
               desc: platform packages never import a feature
-            - pkg: github.com/gjpin/garrison/backend/internal/app
+            - pkg: github.com/sideral-dev/garrison/backend/internal/app
               desc: only cmd/api imports the composition root
         # features must not reach into the composition root.
         features:
@@ -221,12 +225,12 @@ linters:
           files:
             - "**/internal/feature/**"
           deny:
-            - pkg: github.com/gjpin/garrison/backend/internal/app
+            - pkg: github.com/sideral-dev/garrison/backend/internal/app
               desc: only cmd/api imports the composition root
         nothing-imports-cmd:
           list-mode: lax
           deny:
-            - pkg: github.com/gjpin/garrison/backend/cmd
+            - pkg: github.com/sideral-dev/garrison/backend/cmd
               desc: nothing imports cmd
   exclusions:
     generated: strict

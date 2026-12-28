@@ -15,10 +15,10 @@ import (
 
 	valkeygo "github.com/valkey-io/valkey-go"
 
-	"github.com/gjpin/garrison/backend/internal/gen/api"
-	"github.com/gjpin/garrison/backend/internal/platform/clock"
-	"github.com/gjpin/garrison/backend/internal/platform/secret"
-	"github.com/gjpin/garrison/backend/internal/platform/valkey"
+	"github.com/sideral-dev/garrison/backend/internal/gen/api"
+	"github.com/sideral-dev/garrison/backend/internal/platform/clock"
+	"github.com/sideral-dev/garrison/backend/internal/platform/secret"
+	"github.com/sideral-dev/garrison/backend/internal/platform/valkey"
 )
 
 // tokenBytes is the size of a session token before encoding: 256 bits of randomness.

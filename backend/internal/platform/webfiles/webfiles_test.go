@@ -21,8 +21,8 @@ import (
 	"testing/iotest"
 	"time"
 
-	"github.com/gjpin/garrison/backend/internal/gen/api"
-	"github.com/gjpin/garrison/backend/internal/platform/clock"
+	"github.com/sideral-dev/garrison/backend/internal/gen/api"
+	"github.com/sideral-dev/garrison/backend/internal/platform/clock"
 )
 
 // testTime is the modification time tests give files whose time matters.

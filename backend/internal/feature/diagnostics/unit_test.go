@@ -10,9 +10,9 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/gjpin/garrison/backend/internal/gen/api"
-	"github.com/gjpin/garrison/backend/internal/platform/apierror"
-	"github.com/gjpin/garrison/backend/internal/platform/secret"
+	"github.com/sideral-dev/garrison/backend/internal/gen/api"
+	"github.com/sideral-dev/garrison/backend/internal/platform/apierror"
+	"github.com/sideral-dev/garrison/backend/internal/platform/secret"
 )
 
 // serverDSN is the DSN of the stand-in error tracker in the unit tests.

@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gjpin/garrison/backend/internal/platform/tlsconfig"
+	"github.com/sideral-dev/garrison/backend/internal/platform/tlsconfig"
 )
 
 // NewProbeClient returns an HTTP client for container health probes: explicit

@@ -12,7 +12,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/gjpin/garrison/backend/internal/gen/api"
+	"github.com/sideral-dev/garrison/backend/internal/gen/api"
 )
 
 const (

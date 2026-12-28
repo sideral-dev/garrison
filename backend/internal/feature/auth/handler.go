@@ -4,12 +4,12 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/gjpin/garrison/backend/internal/feature/user"
-	"github.com/gjpin/garrison/backend/internal/gen/api"
-	"github.com/gjpin/garrison/backend/internal/platform/apierror"
-	"github.com/gjpin/garrison/backend/internal/platform/clock"
-	"github.com/gjpin/garrison/backend/internal/platform/httpserver"
-	"github.com/gjpin/garrison/backend/internal/platform/secret"
+	"github.com/sideral-dev/garrison/backend/internal/feature/user"
+	"github.com/sideral-dev/garrison/backend/internal/gen/api"
+	"github.com/sideral-dev/garrison/backend/internal/platform/apierror"
+	"github.com/sideral-dev/garrison/backend/internal/platform/clock"
+	"github.com/sideral-dev/garrison/backend/internal/platform/httpserver"
+	"github.com/sideral-dev/garrison/backend/internal/platform/secret"
 )
 
 // Handler implements the auth operations of the API.

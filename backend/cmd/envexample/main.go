@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/gjpin/garrison/backend/internal/platform/config"
+	"github.com/sideral-dev/garrison/backend/internal/platform/config"
 )
 
 func main() {

@@ -20,9 +20,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gjpin/garrison/backend/internal/platform/config"
-	"github.com/gjpin/garrison/backend/internal/platform/httpserver"
-	"github.com/gjpin/garrison/backend/internal/platform/webfiles"
+	"github.com/sideral-dev/garrison/backend/internal/platform/config"
+	"github.com/sideral-dev/garrison/backend/internal/platform/httpserver"
+	"github.com/sideral-dev/garrison/backend/internal/platform/webfiles"
 )
 
 const serviceName = "garrison-web"

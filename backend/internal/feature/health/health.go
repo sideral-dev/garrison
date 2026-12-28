@@ -8,9 +8,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/gjpin/garrison/backend/internal/gen/api"
-	"github.com/gjpin/garrison/backend/internal/platform/clock"
-	"github.com/gjpin/garrison/backend/internal/platform/coalesce"
+	"github.com/sideral-dev/garrison/backend/internal/gen/api"
+	"github.com/sideral-dev/garrison/backend/internal/platform/clock"
+	"github.com/sideral-dev/garrison/backend/internal/platform/coalesce"
 )
 
 // checkTimeout bounds one readiness probe. Keep it below the kubelet probe timeout.

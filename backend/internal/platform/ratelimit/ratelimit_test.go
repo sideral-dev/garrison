@@ -7,8 +7,8 @@ import (
 
 	valkeygo "github.com/valkey-io/valkey-go"
 
-	"github.com/gjpin/garrison/backend/internal/platform/ratelimit"
-	"github.com/gjpin/garrison/backend/internal/testenv"
+	"github.com/sideral-dev/garrison/backend/internal/platform/ratelimit"
+	"github.com/sideral-dev/garrison/backend/internal/testenv"
 )
 
 func TestMain(m *testing.M) { testenv.Run(m) }

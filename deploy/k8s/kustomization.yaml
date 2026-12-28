@@ -2,7 +2,7 @@
 # Portable: core Kubernetes APIs and Gateway API only. Check with `make k8s-check`.
 #
 # Before applying, replace:
-#   - every `base-domain.invalid` host and pin the published `ghcr.io/gjpin/garrison/{api,web}`
+#   - every `base-domain.invalid` host and pin the published `ghcr.io/sideral-dev/garrison/{api,web}`
 #     image digests (Renovate updates them automatically after each release)
 #   - the placeholder values in the four *secret*.example.yaml files (better: create those
 #     Secrets with your secret manager and delete the example files from this list)

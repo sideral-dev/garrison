@@ -29,7 +29,7 @@ pattern="${BENCH:-.}"
 flags="${BENCH_FLAGS:-}"
 max="${BENCH_MAX_REGRESSION:-10}"
 gate="${BENCH_GATE:-time allocations}"
-module="github.com/gjpin/garrison/backend"
+module="github.com/sideral-dev/garrison/backend"
 reports="$root/backend/reports"
 mkdir -p "$reports"
 

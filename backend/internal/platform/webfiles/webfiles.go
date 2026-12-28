@@ -18,8 +18,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gjpin/garrison/backend/internal/platform/clock"
-	"github.com/gjpin/garrison/backend/internal/platform/httpserver"
+	"github.com/sideral-dev/garrison/backend/internal/platform/clock"
+	"github.com/sideral-dev/garrison/backend/internal/platform/httpserver"
 )
 
 // indexFile is the app's page. A path that names no file gets it, so the app's own

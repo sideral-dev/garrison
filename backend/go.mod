@@ -1,4 +1,4 @@
-module github.com/gjpin/garrison/backend
+module github.com/sideral-dev/garrison/backend
 
 go 1.27.5
 

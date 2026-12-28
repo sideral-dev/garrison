@@ -11,7 +11,7 @@ import (
 	"github.com/valkey-io/valkey-go"
 	"github.com/valkey-io/valkey-go/valkeyotel"
 
-	"github.com/gjpin/garrison/backend/internal/platform/tlsconfig"
+	"github.com/sideral-dev/garrison/backend/internal/platform/tlsconfig"
 )
 
 // keyPrefix starts every key. The Valkey ACL user is limited to it.

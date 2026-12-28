@@ -6,8 +6,8 @@ import (
 	"context"
 	"uuid"
 
-	"github.com/gjpin/garrison/backend/internal/gen/api"
-	"github.com/gjpin/garrison/backend/internal/platform/apierror"
+	"github.com/sideral-dev/garrison/backend/internal/gen/api"
+	"github.com/sideral-dev/garrison/backend/internal/platform/apierror"
 )
 
 // Principal is the authenticated caller of a request.

@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gjpin/garrison/backend/internal/platform/ratelimit"
-	"github.com/gjpin/garrison/backend/internal/testenv"
+	"github.com/sideral-dev/garrison/backend/internal/platform/ratelimit"
+	"github.com/sideral-dev/garrison/backend/internal/testenv"
 )
 
 // One Allow is one round trip to Valkey; every request that is not a probe pays for it.

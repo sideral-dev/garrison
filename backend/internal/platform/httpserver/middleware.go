@@ -13,11 +13,11 @@ import (
 
 	"github.com/rs/cors"
 
-	"github.com/gjpin/garrison/backend/internal/gen/api"
-	"github.com/gjpin/garrison/backend/internal/platform/apierror"
-	"github.com/gjpin/garrison/backend/internal/platform/clock"
-	"github.com/gjpin/garrison/backend/internal/platform/ratelimit"
-	"github.com/gjpin/garrison/backend/internal/platform/telemetry"
+	"github.com/sideral-dev/garrison/backend/internal/gen/api"
+	"github.com/sideral-dev/garrison/backend/internal/platform/apierror"
+	"github.com/sideral-dev/garrison/backend/internal/platform/clock"
+	"github.com/sideral-dev/garrison/backend/internal/platform/ratelimit"
+	"github.com/sideral-dev/garrison/backend/internal/platform/telemetry"
 )
 
 // Middleware wraps an http.Handler.

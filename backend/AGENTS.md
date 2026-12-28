@@ -1,6 +1,6 @@
 # backend
 
-Go API. Module `github.com/gjpin/garrison/backend`.
+Go API. Module `github.com/sideral-dev/garrison/backend`.
 
 ## Layout
 

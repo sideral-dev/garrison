@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/gjpin/garrison/backend/internal/platform/webfiles"
+	"github.com/sideral-dev/garrison/backend/internal/platform/webfiles"
 )
 
 func TestExecuteUsageErrors(t *testing.T) {

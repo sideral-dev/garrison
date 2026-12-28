@@ -29,11 +29,11 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 
-	"github.com/gjpin/garrison/backend/internal/app"
-	"github.com/gjpin/garrison/backend/internal/gen/api"
-	"github.com/gjpin/garrison/backend/internal/platform/clock/clocktest"
-	"github.com/gjpin/garrison/backend/internal/platform/config"
-	"github.com/gjpin/garrison/backend/internal/testenv"
+	"github.com/sideral-dev/garrison/backend/internal/app"
+	"github.com/sideral-dev/garrison/backend/internal/gen/api"
+	"github.com/sideral-dev/garrison/backend/internal/platform/clock/clocktest"
+	"github.com/sideral-dev/garrison/backend/internal/platform/config"
+	"github.com/sideral-dev/garrison/backend/internal/testenv"
 )
 
 func TestMain(m *testing.M) {

@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gjpin/garrison/backend/internal/feature/health"
-	"github.com/gjpin/garrison/backend/internal/gen/api"
-	"github.com/gjpin/garrison/backend/internal/platform/clock"
-	"github.com/gjpin/garrison/backend/internal/platform/clock/clocktest"
+	"github.com/sideral-dev/garrison/backend/internal/feature/health"
+	"github.com/sideral-dev/garrison/backend/internal/gen/api"
+	"github.com/sideral-dev/garrison/backend/internal/platform/clock"
+	"github.com/sideral-dev/garrison/backend/internal/platform/clock/clocktest"
 )
 
 func up(context.Context) error { return nil }

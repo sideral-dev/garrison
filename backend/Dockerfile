@@ -30,7 +30,7 @@ FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c86
 
 ARG VERSION=dev
 ARG REVISION=""
-ARG REPO_URL="https://github.com/gjpin/garrison"
+ARG REPO_URL="https://github.com/sideral-dev/garrison"
 LABEL org.opencontainers.image.title="garrison-api" \
       org.opencontainers.image.source="${REPO_URL}" \
       org.opencontainers.image.version="${VERSION}" \

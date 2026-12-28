@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gjpin/garrison/backend/internal/platform/secret"
+	"github.com/sideral-dev/garrison/backend/internal/platform/secret"
 )
 
 func TestValueNeverLeaks(t *testing.T) {

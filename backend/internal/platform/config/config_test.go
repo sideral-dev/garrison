@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gjpin/garrison/backend/internal/platform/config"
-	"github.com/gjpin/garrison/backend/internal/platform/secret"
+	"github.com/sideral-dev/garrison/backend/internal/platform/config"
+	"github.com/sideral-dev/garrison/backend/internal/platform/secret"
 )
 
 func validEnvironment() map[string]string {

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"github.com/gjpin/garrison/backend/internal/platform/coalesce"
+	"github.com/sideral-dev/garrison/backend/internal/platform/coalesce"
 )
 
 func TestSingleCoalescesConcurrentCallers(t *testing.T) {

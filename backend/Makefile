@@ -19,7 +19,7 @@ BENCHSTAT := $(BIN)/benchstat
 SQUAWK := $(BIN)/squawk
 ENGINE := $(shell ../scripts/container-engine.sh)
 
-MODULE := github.com/gjpin/garrison/backend
+MODULE := github.com/sideral-dev/garrison/backend
 # Share of statements in hand-written code that tests must execute. Lowering it needs
 # operator approval. Generated code, test support and cmd wiring are not counted.
 COVERAGE_MIN := 80

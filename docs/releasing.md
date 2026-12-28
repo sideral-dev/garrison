@@ -1,7 +1,7 @@
 # GitHub setup and releasing
 
 Publishing a GitHub Release (`v*`) builds and pushes multi-arch (`linux/amd64`,
-`linux/arm64`) images to `ghcr.io/gjpin/garrison/api` and `ghcr.io/gjpin/garrison/web`
+`linux/arm64`) images to `ghcr.io/sideral-dev/garrison/api` and `ghcr.io/sideral-dev/garrison/web`
 (keylessly signed with Cosign and attested with GitHub build provenance and CycloneDX
 SBOMs), builds Flutter release bundles for web, Android, Linux, Windows and macOS
 (plus an unsigned iOS compile check), and attaches all artifacts with `SHA256SUMS.txt`
@@ -46,7 +46,7 @@ The workflows are structured so untrusted fork PRs stay isolated:
   Actions, and zero secrets (`GARRISON_ANDROID_*` secrets are referenced only in
   `.github/workflows/release.yml`, which never runs on PRs).
 - Outside contributors cannot merge PRs or enable GitHub auto-merge; Renovate's `automerge`
-  applies only to `ghcr.io/gjpin/garrison/**` image updates opened by the Renovate app.
+  applies only to `ghcr.io/sideral-dev/garrison/**` image updates opened by the Renovate app.
 
 Still, always review the diff before clicking **Approve and run** on a fork PR (especially
 changes to `.github/workflows/`, `Makefile`, `scripts/`, `tools.mk`, or Gradle/Xcode build

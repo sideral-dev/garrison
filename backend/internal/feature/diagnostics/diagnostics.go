@@ -16,12 +16,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gjpin/garrison/backend/internal/feature/user"
-	"github.com/gjpin/garrison/backend/internal/gen/api"
-	"github.com/gjpin/garrison/backend/internal/platform/apierror"
-	"github.com/gjpin/garrison/backend/internal/platform/authz"
-	"github.com/gjpin/garrison/backend/internal/platform/httpserver"
-	"github.com/gjpin/garrison/backend/internal/platform/secret"
+	"github.com/sideral-dev/garrison/backend/internal/feature/user"
+	"github.com/sideral-dev/garrison/backend/internal/gen/api"
+	"github.com/sideral-dev/garrison/backend/internal/platform/apierror"
+	"github.com/sideral-dev/garrison/backend/internal/platform/authz"
+	"github.com/sideral-dev/garrison/backend/internal/platform/httpserver"
+	"github.com/sideral-dev/garrison/backend/internal/platform/secret"
 )
 
 // MaxBodyBytes caps the body of both relays, as the API contract says (256 KiB).

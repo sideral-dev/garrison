@@ -18,7 +18,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/gjpin/garrison/backend/internal/platform/tlsconfig"
+	"github.com/sideral-dev/garrison/backend/internal/platform/tlsconfig"
 )
 
 var testRefTime = time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)

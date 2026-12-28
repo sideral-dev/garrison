@@ -20,8 +20,8 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 
-	"github.com/gjpin/garrison/backend/db"
-	"github.com/gjpin/garrison/backend/internal/platform/postgres"
+	"github.com/sideral-dev/garrison/backend/db"
+	"github.com/sideral-dev/garrison/backend/internal/platform/postgres"
 )
 
 // PostgresImage is the same image and digest as in compose.yaml.

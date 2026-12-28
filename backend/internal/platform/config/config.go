@@ -21,8 +21,8 @@ import (
 
 	"github.com/caarlos0/env/v11"
 
-	"github.com/gjpin/garrison/backend/internal/platform/ratelimit"
-	"github.com/gjpin/garrison/backend/internal/platform/secret"
+	"github.com/sideral-dev/garrison/backend/internal/platform/ratelimit"
+	"github.com/sideral-dev/garrison/backend/internal/platform/secret"
 )
 
 // Config is the full configuration. The doc tag feeds the generated .env.example.

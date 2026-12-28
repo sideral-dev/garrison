@@ -13,7 +13,7 @@ import (
 
 	valkeygo "github.com/valkey-io/valkey-go"
 
-	"github.com/gjpin/garrison/backend/internal/platform/valkey"
+	"github.com/sideral-dev/garrison/backend/internal/platform/valkey"
 )
 
 // Limit allows Count events per Window.

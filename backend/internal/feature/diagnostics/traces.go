@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/gjpin/garrison/backend/internal/gen/api"
-	"github.com/gjpin/garrison/backend/internal/platform/apierror"
+	"github.com/sideral-dev/garrison/backend/internal/gen/api"
+	"github.com/sideral-dev/garrison/backend/internal/platform/apierror"
 )
 
 // serviceNameKey is the resource attribute that says which service produced a span.

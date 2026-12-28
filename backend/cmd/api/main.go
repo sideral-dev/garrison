@@ -23,14 +23,14 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
-	"github.com/gjpin/garrison/backend/db"
-	"github.com/gjpin/garrison/backend/internal/app"
-	"github.com/gjpin/garrison/backend/internal/platform/clock"
-	"github.com/gjpin/garrison/backend/internal/platform/config"
-	"github.com/gjpin/garrison/backend/internal/platform/httpserver"
-	"github.com/gjpin/garrison/backend/internal/platform/postgres"
-	"github.com/gjpin/garrison/backend/internal/platform/telemetry"
-	"github.com/gjpin/garrison/backend/internal/platform/valkey"
+	"github.com/sideral-dev/garrison/backend/db"
+	"github.com/sideral-dev/garrison/backend/internal/app"
+	"github.com/sideral-dev/garrison/backend/internal/platform/clock"
+	"github.com/sideral-dev/garrison/backend/internal/platform/config"
+	"github.com/sideral-dev/garrison/backend/internal/platform/httpserver"
+	"github.com/sideral-dev/garrison/backend/internal/platform/postgres"
+	"github.com/sideral-dev/garrison/backend/internal/platform/telemetry"
+	"github.com/sideral-dev/garrison/backend/internal/platform/valkey"
 )
 
 const serviceName = "garrison-api"

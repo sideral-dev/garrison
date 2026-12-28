@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gjpin/garrison/backend/internal/platform/valkey"
+	"github.com/sideral-dev/garrison/backend/internal/platform/valkey"
 )
 
 func TestKey(t *testing.T) {

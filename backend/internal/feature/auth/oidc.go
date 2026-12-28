@@ -32,13 +32,13 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"golang.org/x/oauth2"
 
-	"github.com/gjpin/garrison/backend/internal/feature/user"
-	"github.com/gjpin/garrison/backend/internal/gen/api"
-	"github.com/gjpin/garrison/backend/internal/platform/apierror"
-	"github.com/gjpin/garrison/backend/internal/platform/coalesce"
-	"github.com/gjpin/garrison/backend/internal/platform/secret"
-	"github.com/gjpin/garrison/backend/internal/platform/tlsconfig"
-	"github.com/gjpin/garrison/backend/internal/platform/valkey"
+	"github.com/sideral-dev/garrison/backend/internal/feature/user"
+	"github.com/sideral-dev/garrison/backend/internal/gen/api"
+	"github.com/sideral-dev/garrison/backend/internal/platform/apierror"
+	"github.com/sideral-dev/garrison/backend/internal/platform/coalesce"
+	"github.com/sideral-dev/garrison/backend/internal/platform/secret"
+	"github.com/sideral-dev/garrison/backend/internal/platform/tlsconfig"
+	"github.com/sideral-dev/garrison/backend/internal/platform/valkey"
 )
 
 const (
