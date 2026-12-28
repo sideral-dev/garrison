@@ -7,7 +7,8 @@ risking skipped checks on cross-boundary changes.
 
 ### 1. Fail-open path classifier (`scripts/ci-changes.sh`)
 - On `pull_request` events, a lightweight `changes` job runs `scripts/ci-changes.sh`
-  against `git diff --name-only origin/$BASE_REF...HEAD` and emits boolean outputs for
+  against `git -c core.quotepath=false diff --no-renames --name-only origin/$BASE_REF...HEAD`
+  (reporting both old and new paths on renames/moves) and emits boolean outputs for
   each heavy job (`api`, `backend`, `frontend`, `android`, `e2e`, `load`, `bench`,
   `kubernetes`, `image`).
 - On `push` to `main`, weekly `schedule`, and `workflow_dispatch`, the `changes` job
@@ -17,7 +18,7 @@ risking skipped checks on cross-boundary changes.
   all 9 heavy jobs to `true`. Only explicitly known, scoped paths may leave unrelated
   jobs `false`.
 - **Cross-boundary dependencies encoded explicitly:**
-  - `api/openapi.yaml` → all 9 heavy jobs.
+  - `api/openapi.yaml`, `backend/go.mod`, `backend/go.sum` → all 9 heavy jobs.
   - Other `api/*` (ruleset, fixtures, `api/Makefile`) → `api`.
   - `backend/loadtest/*` → `load`.
   - Other `backend/*` → `backend`, `frontend` (`frontend/Dockerfile` builds
@@ -29,7 +30,8 @@ risking skipped checks on cross-boundary changes.
     enforce Kubernetes manifest parity).
   - `compose.yaml` and `deploy/compose/*` → `backend` (`architecture_test.go` checks
     Valkey ACL parity), `e2e`, `load`.
-  - `renovate.json` → `frontend` (`deps_age.dart` validates the no-wait package list).
+  - `renovate.json` → `backend` (`scripts/go-deps-age.sh` checks Go team prefixes) and
+    `frontend` (`deps_age.dart` validates the no-wait pub package list).
   - `.github/workflows/release.yml` → `frontend` (`checks_test.dart` verifies the Android
     release signing guard).
   - `scripts/k8s-check.sh`, `scripts/k8s-smoke.sh` → `kubernetes`, `backend` (Valkey ACL
@@ -37,16 +39,19 @@ risking skipped checks on cross-boundary changes.
   - `scripts/bench.sh` → `bench`; `scripts/load-test.sh` → `load`; `scripts/api-fuzz*`,
     `scripts/e2e-*` → `e2e`; `scripts/api-leak-check.sh`, `scripts/dev-certs.sh` → `e2e`,
     `load`; `scripts/go-deps-age.sh`, `scripts/go-team-modules.sh` → `backend`.
-  - Docs and editor/repo metadata (`README.md`, `AGENTS.md`, `*/AGENTS.md`, `docs/*`,
+  - Docs and editor/repo metadata (`README.md`, `AGENTS.md`, `api/AGENTS.md`,
+    `backend/AGENTS.md`, `frontend/AGENTS.md`, `deploy/AGENTS.md`, `docs/*`,
     `backend/.agents/*`, `.editorconfig`, `.gitattributes`, `.gitignore`, `.mcp.json`,
     `lefthook.yml`, `.github/workflows/mutation.yml`, `.github/actionlint.yaml`,
     `scripts/repo-policy-check.sh`, `scripts/secrets-scan.sh`, `scripts/doctor.sh`,
     `scripts/latest-go-module.sh`, `scripts/trace.sh`) → only the mandatory `security`
     (`Secrets and workflows`) and `ci` gate jobs run.
 - **Automated self-test (`scripts/ci-changes-test.sh`):** tests every path category,
-  multi-file unioning, cross-boundary triggers, and fail-open behavior on unknown files;
-  invoked from `scripts/repo-policy-check.sh` so `make check-fast`, `make check`,
-  `pre-commit`, and CI always verify the classifier.
+  multi-file unioning, cross-boundary triggers, fail-open behavior on unknown files, and
+  drift checks against `.github/workflows/ci.yml` (every job must be listed in `ci.needs`
+  and every referenced `needs.changes.outputs.<key>` must be emitted); invoked from
+  `scripts/repo-policy-check.sh` so `make check-fast`, `make check`, `pre-commit`, and CI
+  always verify the classifier.
 
 ### 2. Mandatory jobs and single `CI` gate
 - `security` (`Secrets and workflows`) runs unconditionally on every PR and push.

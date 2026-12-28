@@ -50,15 +50,16 @@ print_outputs() {
 classify_path() {
   case "$1" in
     # Docs and editor/repo metadata: only mandatory `security` and `ci` gate jobs run.
-    README.md | AGENTS.md | */AGENTS.md | docs/* | backend/.agents/* | \
+    README.md | AGENTS.md | api/AGENTS.md | backend/AGENTS.md | frontend/AGENTS.md | \
+      deploy/AGENTS.md | docs/* | backend/.agents/* | \
       .editorconfig | .gitattributes | .gitignore | .mcp.json | lefthook.yml | \
       .github/workflows/mutation.yml | .github/actionlint.yaml | \
       scripts/repo-policy-check.sh | scripts/secrets-scan.sh | \
       scripts/doctor.sh | scripts/latest-go-module.sh | scripts/trace.sh)
       ;;
 
-    # OpenAPI spec: source of truth for backend, frontend, containers, and e2e.
-    api/openapi.yaml)
+    # OpenAPI spec and Go module/toolchain files affect every job.
+    api/openapi.yaml | backend/go.mod | backend/go.sum)
       enable_all
       ;;
 
@@ -111,8 +112,10 @@ classify_path() {
       load=true
       ;;
 
-    # Renovate config: frontend deps-age validates the no-wait pub package list in it.
+    # Renovate config: both backend (scripts/go-deps-age.sh) and frontend
+    # (frontend/tool/deps_age.dart) validate their no-wait lists against renovate.json.
     renovate.json)
+      backend=true
       frontend=true
       ;;
 
@@ -169,7 +172,9 @@ if [ "$mode" = "--stdin" ]; then
 else
   head_ref="${2:-HEAD}"
   # Fail loudly if the git refs cannot be diffed rather than silently skipping checks.
-  changed="$(git diff --name-only "$mode...$head_ref")"
+  # --no-renames reports both old and new paths on a move/rename (so moving code into
+  # docs/ still triggers the code checks); core.quotepath=false preserves raw UTF-8 paths.
+  changed="$(git -c core.quotepath=false diff --no-renames --name-only "$mode...$head_ref")"
   if [ -n "$changed" ]; then
     while IFS= read -r path; do
       [ -n "$path" ] || continue

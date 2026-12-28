@@ -53,8 +53,12 @@ api/AGENTS.md
 scripts/repo-policy-check.sh
 " ""
 
-# 3. OpenAPI spec -> every job.
+# 3. OpenAPI spec and Go module/toolchain files -> every job.
 assert_jobs "openapi spec" "api/openapi.yaml
+" "$all_jobs"
+assert_jobs "go.mod" "backend/go.mod
+" "$all_jobs"
+assert_jobs "go.sum" "backend/go.sum
 " "$all_jobs"
 
 # 4. API lint rules only -> api only.
@@ -86,9 +90,9 @@ assert_jobs "k8s manifests" "deploy/k8s/backend/deployment.yaml
 assert_jobs "compose" "compose.yaml
 " "backend e2e load"
 
-# 11. Renovate config -> frontend (deps-age checks renovate.json).
+# 11. Renovate config -> backend (go-deps-age.sh) + frontend (deps_age.dart).
 assert_jobs "renovate" "renovate.json
-" "frontend"
+" "backend frontend"
 
 # 12. Release workflow -> frontend (checks_test.dart verifies Android signing guard).
 assert_jobs "release workflow" ".github/workflows/release.yml
@@ -123,6 +127,55 @@ assert_jobs "ci-changes itself" "scripts/ci-changes.sh
 " "$all_jobs"
 assert_jobs "unknown top-level file" "brand-new-dir/something.txt
 " "$all_jobs"
+assert_jobs "unknown nested AGENTS.md" "brand-new-dir/AGENTS.md
+" "$all_jobs"
+assert_jobs "backend nested AGENTS.md" "backend/internal/AGENTS.md
+" "backend frontend e2e load bench kubernetes image"
 assert_jobs "empty input fail-open" "" "$all_jobs"
+
+# 16. Verify .github/workflows/ci.yml stays in sync with scripts/ci-changes.sh and the
+#     final `ci` gate job (no new job can be added without being gated by `ci`, and no
+#     referenced `needs.changes.outputs.<key>` can be misspelled or missing).
+ci_yml="$root/.github/workflows/ci.yml"
+if [ -f "$ci_yml" ]; then
+  # Every top-level job under `jobs:` (two-space indent) except `ci` must appear in `ci.needs`.
+  ci_needs="$(awk '
+    /^  ci:/ { in_ci = 1; next }
+    in_ci && /^  [a-zA-Z0-9_-]+:/ { in_ci = 0 }
+    in_ci && /^    needs:/ {
+      sub(/^    needs:[[:space:]]*\[/, "")
+      sub(/\][[:space:]]*$/, "")
+      gsub(/[[:space:],]+/, " ")
+      print
+    }
+  ' "$ci_yml")"
+  all_ci_jobs="$(awk '
+    /^jobs:/ { in_jobs = 1; next }
+    in_jobs && /^[^[:space:]]/ { in_jobs = 0 }
+    in_jobs && /^  [a-zA-Z0-9_-]+:/ {
+      job = $1
+      sub(/:$/, "", job)
+      if (job != "ci") print job
+    }
+  ' "$ci_yml")"
+  for job in $all_ci_jobs; do
+    case " $ci_needs " in
+      *" $job "*) ;;
+      *)
+        echo "ci-changes-test: FAIL [ci.yml]: job '$job' is missing from ci.needs ($ci_needs)" >&2
+        failed=1
+        ;;
+    esac
+  done
+
+  # Every `needs.changes.outputs.<key>` referenced in ci.yml must be emitted by ci-changes.sh.
+  referenced_keys="$(grep -oE 'needs\.changes\.outputs\.[a-zA-Z0-9_-]+' "$ci_yml" | sed 's/^needs\.changes\.outputs\.//' | sort -u)"
+  for key in $referenced_keys; do
+    if ! printf '%s\n' "$out_all" | grep -q "^${key}="; then
+      echo "ci-changes-test: FAIL [ci.yml]: referenced output '$key' is not emitted by scripts/ci-changes.sh" >&2
+      failed=1
+    fi
+  done
+fi
 
 exit "$failed"
