@@ -140,9 +140,14 @@ void main() {
         'exception',
       ]),
     );
-    // Of the device, the name and version of its operating system only.
+    // Of the device, the name of its operating system and (when the Sentry SDK
+    // parses one, i.e. on macOS and Windows; on Linux and Android Dart only exposes
+    // kernel/build strings, which `_onlyTheError` strips) its version only.
     expect(event['contexts'], {
-      'os': {'name': isA<String>(), 'version': isA<String>()},
+      'os': {
+        'name': isA<String>(),
+        if (Platform.isMacOS || Platform.isWindows) 'version': isA<String>(),
+      },
     });
 
     // And in the bytes: none of what the SDK collects by default.

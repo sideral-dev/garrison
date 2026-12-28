@@ -256,6 +256,9 @@ jobs:
       - run: make k8s-check
       # k8s-smoke deploys both the API and web containers; build the web app first.
       - run: make -C frontend install
+      # Ubuntu 24.04 restricts unprivileged user namespaces via AppArmor; allow them on
+      # this runner so kind pods with hostUsers: false can run.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # Deploys the example to kind. The runner's Docker is rootful, so user namespaces
       # (hostUsers: false) must work here; a rootless engine on a laptop cannot test them.
       - run: make k8s-smoke

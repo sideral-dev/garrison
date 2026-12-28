@@ -44,6 +44,11 @@ echo "k8s-smoke: creating cluster $cluster"
 "$bin/kind" load image-archive "$work/web-image.tar" --name "$cluster" >/dev/null
 
 # --- Do user namespaces work here? ------------------------------------------------------
+# kind bind-mounts paths under /sys inside the node container, which causes the Linux
+# kernel's fs_fully_visible(sysfs) check to reject mounting sysfs in hostUsers: false
+# pods (kubernetes-sigs/kind#3436). Mount an unmasked sysfs instance inside the node so
+# user namespaces work when the container engine permits them.
+"$engine" exec "$node" sh -c 'mkdir -p /mnt/sysfs && mount -t sysfs none /mnt/sysfs' >/dev/null 2>&1 || true
 kubectl run userns-probe --image "$api_image" --image-pull-policy Never --restart Never \
   --overrides '{"spec":{"hostUsers":false}}' -- version >/dev/null
 userns=no
