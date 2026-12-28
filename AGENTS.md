@@ -245,7 +245,8 @@ the relevant folder's `AGENTS.md`.
   Markdown heading/bold/list markers), committed-plan immutability (including
   `GITHUB_EVENT_BEFORE` and `HEAD~1` in CI), no secret-bearing CLI flags (`Authorization`
   headers, `--pass`/`--password`, `-u user:pass`) in `scripts/*.sh` or `--pass`/`--password`
-  in `compose.yaml`, and working-tree + history `gitleaks` scanning (`make check-fast`
+  in `compose.yaml`, `scripts/ci-changes-test.sh` fail-open CI path-filtering unit tests,
+  and working-tree + history `gitleaks` scanning (`make check-fast`
   scans the working tree; `make check` and CI scan history and working tree).
 
 **Prose-only rules (not reliably tool-checkable):**
