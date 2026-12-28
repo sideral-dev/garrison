@@ -52,10 +52,11 @@ fi
 if git -C "$root" rev-parse --verify HEAD >/dev/null 2>&1; then
   branch="$(git -C "$root" symbolic-ref --short -q HEAD 2>/dev/null || true)"
   refs=""
-  zero_sha="0000000000000000000000000000000000000000"
+  zero_sha1="0000000000000000000000000000000000000000"
+  zero_sha256="0000000000000000000000000000000000000000000000000000000000000000"
   if [ -n "${GITHUB_BASE_REF:-}" ] && git -C "$root" rev-parse --verify "origin/$GITHUB_BASE_REF" >/dev/null 2>&1; then
     refs="$(git -C "$root" merge-base "origin/$GITHUB_BASE_REF" HEAD)"
-  elif [ -n "${GITHUB_EVENT_BEFORE:-}" ] && [ "$GITHUB_EVENT_BEFORE" != "$zero_sha" ] && git -C "$root" rev-parse --verify "${GITHUB_EVENT_BEFORE}^{commit}" >/dev/null 2>&1; then
+  elif [ -n "${GITHUB_EVENT_BEFORE:-}" ] && [ "$GITHUB_EVENT_BEFORE" != "$zero_sha1" ] && [ "$GITHUB_EVENT_BEFORE" != "$zero_sha256" ] && git -C "$root" rev-parse --verify "${GITHUB_EVENT_BEFORE}^{commit}" >/dev/null 2>&1; then
     refs="$GITHUB_EVENT_BEFORE"
   elif [ -n "$branch" ] && [ "$branch" != "main" ]; then
     if git -C "$root" rev-parse --verify origin/main >/dev/null 2>&1; then
