@@ -421,4 +421,22 @@ void main() {
     ];
     expect(problems, isEmpty);
   });
+
+  test('dart:io HTTP clients and SecurityContext stay in http_client_io.dart', () {
+    // Only createApiHttpClient configures the TLS 1.3 + post-quantum SecurityContext
+    // and TransportErrorClient wrapper; nothing else in lib/ may bypass it.
+    const allowed = 'data/services/platform/http_client_io.dart';
+    final bypass = RegExp(
+      r'\b(?:HttpClient|IOClient|SecurityContext|http\.Client)\s*\(',
+    );
+    final lineComment = RegExp(r'//.*');
+    final problems = [
+      for (final MapEntry(key: path, value: source) in sources.entries)
+        if (path != allowed &&
+            bypass.hasMatch(source.replaceAll(lineComment, '')))
+          '$path constructs a raw HTTP client or SecurityContext: use createApiHttpClient',
+    ];
+    expect(sources, contains(allowed));
+    expect(problems, isEmpty);
+  });
 }

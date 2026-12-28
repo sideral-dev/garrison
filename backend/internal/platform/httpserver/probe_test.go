@@ -1,6 +1,7 @@
 package httpserver_test
 
 import (
+	"crypto/tls"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -22,6 +23,9 @@ func TestNewProbeClient(t *testing.T) {
 	}
 	if transport.Proxy != nil {
 		t.Error("expected Proxy to be nil")
+	}
+	if transport.TLSClientConfig == nil || transport.TLSClientConfig.MinVersion != tls.VersionTLS13 || transport.TLSClientConfig.CurvePreferences != nil {
+		t.Errorf("TLSClientConfig = %+v, want MinVersion TLS 1.3 with nil CurvePreferences", transport.TLSClientConfig)
 	}
 
 	var hitTarget bool

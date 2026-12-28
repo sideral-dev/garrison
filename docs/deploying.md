@@ -73,3 +73,50 @@ Telemetry and crash reporting are off by default (no OTel collector or GlitchTip
 is required to deploy). To enable them, set `OTEL_EXPORTER_OTLP_ENDPOINT`,
 `DIAGNOSTICS_TRACES_URL`, and/or `DIAGNOSTICS_ERRORS_DSN` on the API. The app holds none
 of these endpoints and only sends diagnostics after a signed-in user opts in.
+
+## TLS and post-quantum encryption
+
+Garrison targets Chrome's hybrid post-quantum TLS 1.3 key exchange — **`X25519MLKEM768`**
+(RFC 10024 / NIST FIPS 203 `ML-KEM-768` combined with `X25519`) — to protect traffic
+against "harvest-now, decrypt-later" attacks while preserving classical security:
+
+- **API outbound clients (Go):** OIDC, diagnostics relays, PostgreSQL (`sslmode != disable`),
+  and Valkey (`rediss://`) require **TLS 1.3** and use Go's default key-exchange order
+  (`X25519MLKEM768` first, with classical TLS 1.3 fallback for peers that do not yet
+  advertise ML-KEM). OpenTelemetry OTLP/HTTP exporters inherit the same Go defaults. To
+  reject any classical-only outbound TLS key exchange across the Go process, set
+  `GODEBUG=tlskex=pq`.
+- **Web and native apps:** Web browsers negotiate `X25519MLKEM768` natively. Native builds
+  (Android, iOS, macOS, Linux, Windows) require **TLS 1.3** on `dart:io` `HttpClient`,
+  whose vendored BoringSSL sends `X25519MLKEM768` first with an initial key share.
+- **Edge Gateway / reverse proxy (required for inbound user traffic):** `garrison-api` and
+  `garrison-web` speak plaintext HTTP/1.1 + h2c behind your Gateway or reverse proxy.
+  Configure the `https` listener for **TLS 1.3** with `X25519MLKEM768` enabled (supported
+  by modern Envoy Gateway / Cilium, NGINX built with OpenSSL 3.5+, Caddy built with Go
+  1.24+, and major CDNs) and a certificate chain anchored to a P-384 or RSA CA (avoiding
+  ECDSA P-256 issuing CAs ahead of Chrome's March 2027 deprecation).
+- **PostgreSQL (18/19 with OpenSSL 3.5+):**
+  ```ini
+  ssl = on
+  ssl_min_protocol_version = 'TLSv1.3'
+  ssl_groups = 'X25519MLKEM768:X25519'
+  ```
+  Connect with `sslmode=verify-full` (and optionally `sslnegotiation=direct` on
+  PostgreSQL 17+ to skip the STARTTLS round trip).
+- **Valkey (9.2.2+ with OpenSSL 3.5+):**
+  ```text
+  tls-protocols "TLSv1.3"
+  tls-groups X25519MLKEM768:X25519
+  ```
+  Connect with `rediss://`.
+- **Verifying negotiation (OpenSSL 3.5+):**
+  ```sh
+  # Edge Gateway / HTTPS
+  openssl s_client -connect garrison.example.com:443 -tls1_3 -groups X25519MLKEM768 -brief </dev/null
+  # PostgreSQL
+  openssl s_client -connect db.example.com:5432 -starttls postgres -tls1_3 -groups X25519MLKEM768 -brief </dev/null
+  # Valkey
+  openssl s_client -connect valkey.example.com:6379 -tls1_3 -groups X25519MLKEM768 -brief </dev/null
+  ```
+  Confirm the output reports `Protocol version: TLSv1.3` and
+  `Negotiated TLS1.3 group: X25519MLKEM768`.

@@ -303,8 +303,11 @@ tool can check; the rest is on you.
   `Exception`s) and `ErrorReporter` (preventing infinite recursion if crash reporting
   itself throws an `Error`).
 - The HTTP client given to `ApiClient` reports every transport failure as a
-  `ClientException` (`createApiHttpClient`). `ApiClient.send` turns it into an
-  `ApiError`. A request has a deadline.
+  `ClientException` (`createApiHttpClient`), and on native platforms enforces TLS 1.3 so
+  BoringSSL negotiates `X25519MLKEM768` without downgrading to TLS 1.2 (direct
+  `HttpClient`/`IOClient`/`SecurityContext` construction is confined to
+  `http_client_io.dart` by `test/architecture_test.dart`). `ApiClient.send` turns it into
+  an `ApiError`. A request has a deadline.
 - An empty `catch` block has a comment that says why nothing is done.
 - Never `throw` inside `catch`: `rethrow`, or `Error.throwWithStackTrace`, keeps the
   stack.

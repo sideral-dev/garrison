@@ -1,5 +1,7 @@
-# Example only: one Valkey instance. Sessions and rate-limit counters live here; losing
-# them signs everyone out but loses no other data.
+# Example only: one Valkey instance without TLS. Sessions and rate-limit counters live
+# here; losing them signs everyone out but loses no other data. In production enable
+# TLS 1.3 with `tls-groups X25519MLKEM768:X25519` (see docs/deploying.md) and connect
+# with `rediss://`.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:

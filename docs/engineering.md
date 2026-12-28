@@ -137,6 +137,7 @@ Every gate follows the rule: **fix the code, never weaken the gate**.
   - Endpoints require a session by default unless explicitly exempted in the OpenAPI spec. Handlers enforce access through `authz.Require`.
   - Rate limiting keys authenticated requests by user ID (not session) and normalizes IPv6 unauthenticated clients to `/64`, evaluating IP buckets before account buckets to avoid quota-exhaustion attacks.
 - **Hardening defaults**:
+  - Outbound Go TLS clients (`internal/platform/tlsconfig`: OIDC, diagnostics relays, PostgreSQL, Valkey) and native Flutter `dart:io` HTTP clients enforce **TLS 1.3** and negotiate Chrome's hybrid post-quantum key exchange (**`X25519MLKEM768`**, RFC 10024) first, verified by unit/wire tests and architecture checks.
   - Strict same-origin Content-Security-Policy on web builds; cross-origin isolation headers.
   - Bounded request headers and bodies, with validation running ahead of body size caps so invalid requests return `400` rather than `413`/`431`.
   - Android disables backups and cleartext traffic in release; macOS keeps App Sandbox on with outgoing network only.

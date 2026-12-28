@@ -16,6 +16,7 @@ import (
 
 	"github.com/gjpin/garrison/backend/internal/gen/api"
 	"github.com/gjpin/garrison/backend/internal/platform/apierror"
+	"github.com/gjpin/garrison/backend/internal/platform/tlsconfig"
 )
 
 // maxAnswerBytes is how much of a target's answer is read before the connection is
@@ -40,6 +41,7 @@ func newForwarder(settings Settings, logger *slog.Logger) *forwarder {
 		Proxy:                 nil,
 		DialContext:           (&net.Dialer{Timeout: timeout, KeepAlive: 30 * time.Second}).DialContext,
 		ForceAttemptHTTP2:     true,
+		TLSClientConfig:       tlsconfig.Client(),
 		TLSHandshakeTimeout:   timeout,
 		ResponseHeaderTimeout: timeout,
 		// Two targets at most. A burst waits for a connection instead of opening more,

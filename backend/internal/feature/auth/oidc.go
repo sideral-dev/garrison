@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
-	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
@@ -38,6 +37,7 @@ import (
 	"github.com/gjpin/garrison/backend/internal/platform/apierror"
 	"github.com/gjpin/garrison/backend/internal/platform/coalesce"
 	"github.com/gjpin/garrison/backend/internal/platform/secret"
+	"github.com/gjpin/garrison/backend/internal/platform/tlsconfig"
 	"github.com/gjpin/garrison/backend/internal/platform/valkey"
 )
 
@@ -88,15 +88,30 @@ type OIDCSettings struct {
 }
 
 // NewOIDCHTTPClient returns the HTTP client used to call the provider: traced, with a
-// timeout, and trusting the extra certificate authority in caFile when one is given.
+// timeout, TLS 1.3 with post-quantum key exchange preferred, and trusting the extra
+// certificate authority in caFile when one is given.
 func NewOIDCHTTPClient(caFile string) (*http.Client, error) {
+	transport, err := newOIDCTransport(caFile)
+	if err != nil {
+		return nil, err
+	}
+
+	return &http.Client{
+		Timeout:   10 * time.Second,
+		Transport: otelhttp.NewTransport(transport),
+		// The provider's endpoints are fixed; a redirect would be an anomaly.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}, nil
+}
+
+func newOIDCTransport(caFile string) (*http.Transport, error) {
 	transport, ok := http.DefaultTransport.(*http.Transport) //nolint:forbidigo // cloned for its defaults, never used as it is
 	if !ok {
 		return nil, errors.New("auth: unexpected default HTTP transport")
 	}
 	transport = transport.Clone()
 
-	transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+	transport.TLSClientConfig = tlsconfig.Client()
 	if caFile != "" {
 		pem, err := os.ReadFile(caFile) //nolint:gosec // the path comes from the operator's configuration
 		if err != nil {
@@ -111,13 +126,7 @@ func NewOIDCHTTPClient(caFile string) (*http.Client, error) {
 		}
 		transport.TLSClientConfig.RootCAs = pool
 	}
-
-	return &http.Client{
-		Timeout:   10 * time.Second,
-		Transport: otelhttp.NewTransport(transport),
-		// The provider's endpoints are fixed; a redirect would be an anomaly.
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}, nil
+	return transport, nil
 }
 
 // OIDC runs the authorization code flow with PKCE. The backend is the confidential

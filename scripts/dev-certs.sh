@@ -31,15 +31,16 @@ rm -rf "$out"
 mkdir -p "$out"
 umask 077
 
-# Local certificate authority. Clients trust ca.crt, never the system store.
-openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+# Local certificate authority (P-384, matching Chrome's post-2027 CA policy and Go
+# no256ecc). Clients trust ca.crt, never the system store.
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-384 -nodes \
   -keyout "$out/ca.key" -out "$out/ca.crt" -days 825 \
   -subj "/CN=garrison local dev CA" \
   -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
   -addext "keyUsage=critical,keyCertSign,cRLSign" 2>/dev/null
 
 # Authelia server certificate.
-openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-384 -nodes \
   -keyout "$out/authelia.key" -out "$out/authelia.csr" \
   -subj "/CN=authelia.localhost" 2>/dev/null
 cat > "$out/authelia.ext" <<EXT

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garrison/data/services/api/api_client.dart';
@@ -144,6 +145,152 @@ void main() {
     // One request, to the API's path: nothing went to where the redirect points.
     expect(seen, [(path: '/v1/me', authorization: 'Bearer secret-token')]);
   });
+
+  // Captures the real TLS ClientHello emitted by the app's native HTTP client and
+  // verifies it matches Chrome's hybrid post-quantum key exchange (X25519MLKEM768)
+  // over TLS 1.3 with no TLS 1.2 downgrade offered.
+  test(
+    'offers TLS 1.3 only and sends X25519MLKEM768 first with key share',
+    () async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final record = Completer<Uint8List>();
+      final buffer = BytesBuilder(copy: false);
+      StreamSubscription<Socket>? acceptSub;
+      acceptSub = server.listen(
+        (socket) {
+          late final StreamSubscription<Uint8List> dataSub;
+          dataSub = socket.listen(
+            (chunk) {
+              buffer.add(chunk);
+              final bytes = buffer.toBytes();
+              if (bytes.length >= 5) {
+                final recordLength = (bytes[3] << 8) | bytes[4];
+                if (bytes.length >= 5 + recordLength && !record.isCompleted) {
+                  record.complete(bytes.sublist(0, 5 + recordLength));
+                  unawaited(dataSub.cancel());
+                  socket.destroy();
+                }
+              }
+            },
+            onError: (Object error, StackTrace stack) {
+              if (!record.isCompleted) {
+                record.completeError(error, stack);
+              }
+            },
+          );
+        },
+        onError: (Object error, StackTrace stack) {
+          if (!record.isCompleted) {
+            record.completeError(error, stack);
+          }
+        },
+      );
+
+      final httpClient = platform.createApiHttpClient();
+      addTearDown(() async {
+        httpClient.close();
+        await acceptSub?.cancel();
+        await server.close();
+      });
+
+      // The capture server closes right after reading ClientHello, so the request fails
+      // as a ClientException while we inspect the wire bytes it sent.
+      await expectLater(
+        httpClient.send(
+          http.Request(
+            'GET',
+            Uri.parse('https://127.0.0.1:${server.port}/v1/me'),
+          ),
+        ),
+        throwsA(isA<http.ClientException>()),
+      );
+
+      final hello = _parseClientHello(await record.future);
+      // TLS 1.3 (0x0304) only: TLS 1.2 (0x0303) must not be offered.
+      expect(hello.supportedVersions, [0x0304]);
+      // X25519MLKEM768 (0x11EC, RFC 10024) must be the first non-GREASE group.
+      expect(hello.supportedGroups, isNotEmpty);
+      expect(hello.supportedGroups.first, 0x11ec);
+      // The initial ClientHello carries the 1216-byte X25519MLKEM768 key share
+      // (1184-byte ML-KEM-768 encapsulation key + 32-byte X25519 public key).
+      expect(hello.keyShares[0x11ec], 1216);
+    },
+  );
+}
+
+const _tlsContentTypeHandshake = 0x16;
+const _tlsHandshakeClientHello = 0x01;
+const _extSupportedGroups = 0x000a;
+const _extSupportedVersions = 0x002b;
+const _extKeyShare = 0x0033;
+
+bool _isGrease(int value) =>
+    (value & 0x0f0f) == 0x0a0a && (value >> 8) == (value & 0xff);
+
+({
+  List<int> supportedVersions,
+  List<int> supportedGroups,
+  Map<int, int> keyShares,
+})
+_parseClientHello(Uint8List record) {
+  final view = ByteData.sublistView(record);
+  if (record.length < 9 ||
+      record[0] != _tlsContentTypeHandshake ||
+      record[5] != _tlsHandshakeClientHello) {
+    throw StateError('expected a TLS ClientHello handshake record');
+  }
+  var offset = 9;
+  offset += 2; // legacy_version
+  offset += 32; // random
+  offset += 1 + record[offset]; // session_id
+  offset += 2 + view.getUint16(offset); // cipher_suites
+  offset += 1 + record[offset]; // compression_methods
+
+  final extensionsLength = view.getUint16(offset);
+  offset += 2;
+  final extensionsEnd = offset + extensionsLength;
+
+  final supportedVersions = <int>[];
+  final supportedGroups = <int>[];
+  final keyShares = <int, int>{};
+
+  while (offset + 4 <= extensionsEnd) {
+    final type = view.getUint16(offset);
+    final length = view.getUint16(offset + 2);
+    offset += 4;
+    final end = offset + length;
+    switch (type) {
+      case _extSupportedVersions:
+        final listLength = record[offset];
+        for (var i = offset + 1; i + 2 <= offset + 1 + listLength; i += 2) {
+          final version = view.getUint16(i);
+          if (!_isGrease(version)) supportedVersions.add(version);
+        }
+      case _extSupportedGroups:
+        final listLength = view.getUint16(offset);
+        for (var i = offset + 2; i + 2 <= offset + 2 + listLength; i += 2) {
+          final group = view.getUint16(i);
+          if (!_isGrease(group)) supportedGroups.add(group);
+        }
+      case _extKeyShare:
+        final sharesLength = view.getUint16(offset);
+        var i = offset + 2;
+        final sharesEnd = i + sharesLength;
+        while (i + 4 <= sharesEnd) {
+          final group = view.getUint16(i);
+          final keyLength = view.getUint16(i + 2);
+          i += 4 + keyLength;
+          if (!_isGrease(group)) keyShares[group] = keyLength;
+        }
+    }
+    offset = end;
+  }
+
+  return (
+    supportedVersions: supportedVersions,
+    supportedGroups: supportedGroups,
+    keyShares: keyShares,
+  );
 }
 
 final class _ClosableClient extends http.BaseClient {

@@ -2,8 +2,16 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 
-http.Client createApiHttpClient() => TransportErrorClient(http.Client());
+/// Creates the `dart:io` HTTP client for API calls, enforcing TLS 1.3 so Dart's
+/// vendored BoringSSL negotiates its default hybrid post-quantum key exchange
+/// (`X25519MLKEM768`, RFC 10024) without silently downgrading to TLS 1.2.
+http.Client createApiHttpClient() {
+  final context = SecurityContext(withTrustedRoots: true)
+    ..minimumTlsProtocolVersion = TlsProtocolVersion.tls1_3;
+  return TransportErrorClient(IOClient(HttpClient(context: context)));
+}
 
 /// An [http.BaseClient] that turns every transport failure into an
 /// [http.ClientException].

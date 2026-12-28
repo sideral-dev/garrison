@@ -537,3 +537,114 @@ func normalizeBootstrapSQL(raw string) []string {
 	slices.Sort(stmts)
 	return stmts
 }
+
+// Rule (backend/AGENTS.md): Outbound TLS configurations come only from
+// internal/platform/tlsconfig (TLS 1.3 minimum, Go default post-quantum-first
+// CurvePreferences), and deployment files never disable ML-KEM via GODEBUG.
+func TestTLSConfigUsesSharedPolicy(t *testing.T) {
+	t.Parallel()
+
+	walkBackendGo(t, func(relPath, _ string, file *ast.File) {
+		if strings.HasPrefix(relPath, "internal/platform/tlsconfig/") {
+			return
+		}
+		for _, problem := range tlsPolicyViolations(file) {
+			t.Errorf("%s: %s", relPath, problem)
+		}
+	})
+
+	root := repoRoot(t)
+	deployFiles := []string{
+		filepath.Join(root, "backend", "Dockerfile"),
+		filepath.Join(root, "frontend", "Dockerfile"),
+		filepath.Join(root, "compose.yaml"),
+	}
+	err := filepath.WalkDir(filepath.Join(root, "deploy", "k8s"), func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if !entry.IsDir() && (strings.HasSuffix(path, ".yaml") || strings.HasSuffix(path, ".yml")) {
+			deployFiles = append(deployFiles, path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk deploy/k8s: %v", err)
+	}
+	for _, path := range deployFiles {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		text := string(raw)
+		for _, forbidden := range []string{"tlsmlkem=0", "tlssecpmlkem=0"} {
+			if strings.Contains(text, forbidden) {
+				t.Errorf("%s: must not disable post-quantum TLS key exchange with %q", path, forbidden)
+			}
+		}
+	}
+}
+
+func tlsPolicyViolations(file *ast.File) []string {
+	var problems []string
+	ast.Inspect(file, func(node ast.Node) bool {
+		switch typed := node.(type) {
+		case *ast.CompositeLit:
+			sel, ok := typed.Type.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			ident, ok := sel.X.(*ast.Ident)
+			if ok && ident.Name == "tls" && sel.Sel.Name == "Config" {
+				problems = append(problems, "construct tls.Config only via internal/platform/tlsconfig")
+			}
+		case *ast.AssignStmt:
+			for _, lhs := range typed.Lhs {
+				sel, ok := lhs.(*ast.SelectorExpr)
+				if ok && sel.Sel.Name == "CurvePreferences" {
+					problems = append(problems, "do not override tls.Config.CurvePreferences outside internal/platform/tlsconfig")
+				}
+			}
+		}
+		return true
+	})
+	return problems
+}
+
+func TestTLSPolicyViolationsDetectsRegressions(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		src  string
+		want int
+	}{
+		{
+			name: "hand-written tls.Config literal",
+			src:  "package p\nimport \"crypto/tls\"\nfunc f() *tls.Config { return &tls.Config{MinVersion: tls.VersionTLS12} }\n",
+			want: 1,
+		},
+		{
+			name: "CurvePreferences override",
+			src:  "package p\nimport \"crypto/tls\"\nfunc f(c *tls.Config) { c.CurvePreferences = []tls.CurveID{tls.X25519} }\n",
+			want: 1,
+		},
+		{
+			name: "clean shared helper call",
+			src:  "package p\nfunc f() { _ = 1 }\n",
+			want: 0,
+		},
+	}
+	fset := token.NewFileSet()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			parsed, err := parser.ParseFile(fset, "sample.go", tt.src, 0)
+			if err != nil {
+				t.Fatalf("parse: %v", err)
+			}
+			if got := len(tlsPolicyViolations(parsed)); got != tt.want {
+				t.Errorf("tlsPolicyViolations count = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}

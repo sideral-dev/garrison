@@ -9,7 +9,10 @@ import (
 	"time"
 
 	"github.com/exaring/otelpgx"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/gjpin/garrison/backend/internal/platform/tlsconfig"
 )
 
 // Server-side limits applied to every connection of the application role.
@@ -33,10 +36,7 @@ type Options struct {
 	ApplicationName string
 }
 
-// Open creates the pool and verifies that Postgres answers. Call Close on the
-// returned pool when it is no longer used. Queries are traced and pool statistics
-// are exported as metrics.
-func Open(ctx context.Context, opts Options) (*pgxpool.Pool, error) {
+func parsePoolConfig(opts Options) (*pgxpool.Config, error) {
 	cfg, err := pgxpool.ParseConfig(opts.URL)
 	if err != nil {
 		// The parse error can echo parts of the URL, so it is not wrapped.
@@ -55,6 +55,27 @@ func Open(ctx context.Context, opts Options) (*pgxpool.Pool, error) {
 	cfg.ConnConfig.RuntimeParams["idle_in_transaction_session_timeout"] = milliseconds(idleInTransactionTimeout)
 	// Statements are recorded on spans; their arguments never are.
 	cfg.ConnConfig.Tracer = otelpgx.NewTracer()
+	hardenTLS(&cfg.ConnConfig.Config)
+	return cfg, nil
+}
+
+func hardenTLS(cfg *pgconn.Config) {
+	tlsconfig.HardenClient(cfg.TLSConfig)
+	for _, fallback := range cfg.Fallbacks {
+		if fallback != nil {
+			tlsconfig.HardenClient(fallback.TLSConfig)
+		}
+	}
+}
+
+// Open creates the pool and verifies that Postgres answers. Call Close on the
+// returned pool when it is no longer used. Queries are traced and pool statistics
+// are exported as metrics.
+func Open(ctx context.Context, opts Options) (*pgxpool.Pool, error) {
+	cfg, err := parsePoolConfig(opts)
+	if err != nil {
+		return nil, err
+	}
 
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {

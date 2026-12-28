@@ -220,8 +220,11 @@ the relevant folder's `AGENTS.md`.
 - **Backend (`backend/internal/app/architecture_test.go`, `backend/internal/platform/config/config_test.go`):**
   Valkey ACL parity (`probe` user, no wildcards, no `+scan`/`+mget`), Postgres bootstrap
   SQL parity (`roles.sql` vs `deploy/k8s/postgres/configmap.yaml`), no bare or incomplete
-  `http.Client` literals, `disabled_at IS NULL` in SQL queries touching `users` (`FROM`,
-  `JOIN`, `UPDATE`, `DELETE FROM`), no `DoMulti` in feature packages (Lua atomicity),
+  `http.Client` literals, shared TLS 1.3 + post-quantum `X25519MLKEM768` client policy
+  via `internal/platform/tlsconfig` (no raw `tls.Config` literals, `CurvePreferences`
+  overrides, or `tlsmlkem=0` flags; `TestTLSConfigUsesSharedPolicy`), `disabled_at IS NULL`
+  in SQL queries touching `users` (`FROM`, `JOIN`, `UPDATE`, `DELETE FROM`), no `DoMulti`
+  in feature packages (Lua atomicity),
   account security mutations (`disabled_at`, `role`, `password_hash`) requiring
   `Sessions.RevokeAll` (including `internal/feature/user/`), `pgErr.ConstraintName` on
   `23505`, no manual `make(chan error)`, no underscore import aliases, OS socket deadlines
@@ -232,6 +235,8 @@ the relevant folder's `AGENTS.md`.
   `Stream.listen(` specifying `onError:`, no unchecked `jsonDecode(...) as` casts in
   `lib/` or `tool/`, `@immutable` + `==`/`hashCode` on parameterized domain models,
   `@useResult` on `Result` methods, `_disposed` guards on async `ChangeNotifier`s,
+  confinement of `dart:io` `HttpClient`/`IOClient`/`SecurityContext`/`http.Client` to
+  `http_client_io.dart` (enforcing TLS 1.3 + `X25519MLKEM768`),
   Android release signing opt-in guard (`release.yml` + `build.gradle.kts`), and
   platform manifest/CSP/pin checks.
 - **Repository (`scripts/repo-policy-check.sh`, `scripts/secrets-scan.sh`):** individual

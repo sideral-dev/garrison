@@ -39,7 +39,9 @@ type Options struct {
 	// LogOutput receives the JSON log lines; normally os.Stdout.
 	LogOutput io.Writer
 	// ExportTraces, ExportMetrics and ExportLogs turn on the OTLP/HTTP exporter of each
-	// signal. The exporters read their endpoint and headers from the standard OTEL_* variables.
+	// signal. The exporters read their endpoint, headers and TLS certificates from the
+	// standard OTEL_* variables and inherit Go's default TLS key exchange order
+	// (X25519MLKEM768 first; set GODEBUG=tlskex=pq to reject classical-only collectors).
 	ExportTraces  bool
 	ExportMetrics bool
 	ExportLogs    bool

@@ -11,7 +11,7 @@ Go API. Module `github.com/gjpin/garrison/backend`.
 | `cmd/web` | Static web server for the distroless `garrison-web` image | `internal/platform` |
 | `internal/app` | Composition root: builds the handler from features and platform | everything in `internal` |
 | `internal/feature/<name>` | One feature: handlers, service, storage | `platform`, `gen`, other features (no cycles) |
-| `internal/platform/<name>` | Shared plumbing: config, telemetry, httpserver, webfiles, postgres, valkey, ratelimit, authz, apierror, secret, clock (`clocktest`), coalesce | `platform`, `gen` only |
+| `internal/platform/<name>` | Shared plumbing: config, telemetry, httpserver, tlsconfig, webfiles, postgres, valkey, ratelimit, authz, apierror, secret, clock (`clocktest`), coalesce | `platform`, `gen` only |
 | `internal/gen` | Generated code. Never edit | |
 | `internal/testenv` | Real Postgres and Valkey containers and a fake OIDC provider, for tests | |
 | `db/migrations` | goose SQL migrations; also the schema sqlc reads | |
@@ -91,6 +91,9 @@ The import rules are enforced by `depguard` in `.golangci.yml`.
 - Every outbound call takes the request `context.Context`; it carries the deadline. Never
   construct a bare `http.Client{}`: outbound clients live only in dedicated constructors
   with explicit timeout, transport, proxy and redirect rules (`TestNoBareHTTPClients`).
+  Outbound TLS configurations come only from `internal/platform/tlsconfig` (TLS 1.3
+  minimum, Go default post-quantum-first `X25519MLKEM768` curve preferences;
+  `TestTLSConfigUsesSharedPolicy`).
 - Never hold a `sync.Mutex` across network I/O; coalesce concurrent fetches (e.g. OIDC
   discovery, `/readyz`) through `internal/platform/coalesce` so each caller still honors
   its own `context.Context` cancellation.

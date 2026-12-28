@@ -13,15 +13,11 @@ import (
 	"github.com/pressly/goose/v3/lock"
 )
 
-// Migrate applies every pending migration in migrations and returns how many it applied.
-//
-// The URL must be the migration role's: it owns the schema. A Postgres advisory lock
-// makes concurrent runs (two pods starting at once) wait for each other.
-func Migrate(ctx context.Context, url string, migrations fs.FS, logger *slog.Logger) (int, error) {
+func parseMigrateConfig(url string) (*pgx.ConnConfig, error) {
 	cfg, err := pgx.ParseConfig(url)
 	if err != nil {
 		// The parse error can echo parts of the URL, so it is not wrapped.
-		return 0, errors.New("postgres: the migration connection URL is invalid")
+		return nil, errors.New("postgres: the migration connection URL is invalid")
 	}
 	cfg.ConnectTimeout = connectTimeout
 	cfg.RuntimeParams["application_name"] = "garrison-migrate"
@@ -31,6 +27,19 @@ func Migrate(ctx context.Context, url string, migrations fs.FS, logger *slog.Log
 	// A migration that runs this long holds its locks this long. One that really needs
 	// more time says so itself, with SET LOCAL statement_timeout.
 	cfg.RuntimeParams["statement_timeout"] = milliseconds(migrationStatementTimeout)
+	hardenTLS(&cfg.Config)
+	return cfg, nil
+}
+
+// Migrate applies every pending migration in migrations and returns how many it applied.
+//
+// The URL must be the migration role's: it owns the schema. A Postgres advisory lock
+// makes concurrent runs (two pods starting at once) wait for each other.
+func Migrate(ctx context.Context, url string, migrations fs.FS, logger *slog.Logger) (int, error) {
+	cfg, err := parseMigrateConfig(url)
+	if err != nil {
+		return 0, err
+	}
 
 	db := stdlib.OpenDB(*cfg)
 	defer func() {
