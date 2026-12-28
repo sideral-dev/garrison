@@ -71,6 +71,11 @@ Go to **Organization → Settings → Packages**:
 
 Go to **Repository → Settings → General → Pull Requests**:
 
+- Uncheck **Allow merge commits** (avoids redundant merge commits on `main`).
+- Keep **Allow squash merging** checked, and set **Default commit message** to **Pull
+  request title** (or **Pull request title and description**).
+- Keep **Allow rebase merging** checked (or uncheck it if you want strictly one commit
+  per PR).
 - Check **Allow auto-merge** (required for Renovate to auto-merge
   `ghcr.io/sideral-dev/garrison/**` digest updates in `deploy/k8s/` once CI passes).
 - Check **Automatically delete head branches**.
@@ -218,6 +223,7 @@ ruleset → New branch ruleset**:
 4. **Branch rules** — check:
    - **Restrict deletions**
    - **Block force pushes**
+   - **Require linear history**
    - **Require a pull request before merging** — set **Required approvals** to `0` for a
      solo maintainer who merges after CI, or `1+` for a team.
    - **Require status checks to pass** — check **Require branches to be up to date before
