@@ -11,7 +11,7 @@ Follow these steps in order when setting up a new GitHub repository for garrison
 
 > [!NOTE]
 > On GitHub Free, Rulesets, Secret protection / Push protection, and Release Artifact
-> Attestations (`actions/attest-build-provenance`, `actions/attest-sbom`) require a
+> Attestations (`actions/attest-build-provenance`, `actions/attest`) require a
 > **public** repository (or a GitHub Team / Enterprise plan for private repositories).
 
 ---
@@ -31,7 +31,7 @@ Go to **Organization → Settings → Actions → General**:
    workflows**:
    - Check **Allow actions created by GitHub** (covers `actions/checkout`,
      `actions/setup-go`, `actions/upload-artifact`, `actions/download-artifact`,
-     `actions/attest-build-provenance`, and `actions/attest-sbom`).
+     `actions/attest-build-provenance`, and `actions/attest`).
    - Leave **Allow actions by Marketplace verified creators** unchecked.
    - Under **Allow specified actions and reusable workflows**, add:
      ```text
