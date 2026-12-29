@@ -223,9 +223,12 @@ The import rules are enforced by `depguard` in `.golangci.yml`.
   as `/v1/diagnostics/traces`) caps what is read before validation and returns
   `413 payload_too_large` when exceeded. Up to `BodyLimit`, the validator answers
   `400 invalid_request` before `ValidatedBodyLimit` (`validatedLimits`) or the handler
-  checks any lower byte cap. The API fuzzer treats `400 invalid_request` as the refusal
-  for schema-invalid requests; a `413` or `431` for a schema-invalid request within the
-  read cap fails `make api-fuzz`.
+  checks any lower byte cap (verified by `TestValidatedBodyLimit` and `TestDiagnostics`).
+  `scripts/api-fuzz.toml` includes `413` in Schemathesis's `negative_data_rejection`
+  expected statuses because negative fuzzing can generate schema-invalid JSON payloads
+  larger than `BodyLimit`, while `status_code_conformance` and
+  `response_schema_conformance` still verify that `413` is declared and returns a valid
+  `Problem` body.
 - Request line and headers: `httpserver.MaxHeaderBytes` (256 KiB: twice the longest
   request the contract allows, with its headers). Above it net/http
   answers by itself, with a plain-text `431` that no middleware can replace. Every

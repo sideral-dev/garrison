@@ -60,8 +60,8 @@ Read the evidence first; do not guess.
      (`ST...`), the answer and a `curl` line that sends the request again. The log
      ends with the run's seed; `API_FUZZ_SEED=<seed> make api-fuzz` starts from the
      same requests (Schemathesis adapts to the answers, so a replay can find a sibling
-     of the failure instead). `ST201` with a `413` or `431`: a size limit answered
-     before the validator did (`backend/AGENTS.md`, "Limits").
+     of the failure instead). `ST201` with a `431` (or an undeclared `413`): a size limit
+     answered before the validator did (`backend/AGENTS.md`, "Limits").
    - Load test (`make load-test`): `load-test.log` has k6's summary; a line with `✗` is
      the budget that was passed, with the measured value. Find what got slower with
      `make -C backend bench-compare`, which names the benchmark and the metric.

@@ -1,3 +1,11 @@
 # Loaded by Schemathesis in `make api-fuzz` (scripts/api-fuzz.sh).
 # Keeps the bearer token out of CLI arguments; API_FUZZ_TOKEN arrives via --env-file.
 headers = { Authorization = "Bearer ${API_FUZZ_TOKEN}" }
+
+# Any body-bearing endpoint enforces a finite pre-validation DoS read cap (BodyLimit:
+# 32 KiB default, 1 MiB for /v1/diagnostics/traces) and returns 413 payload_too_large
+# past that cap before JSON Schema validation runs. Including 413 here accepts that
+# refusal during negative fuzzing while status_code_conformance and
+# response_schema_conformance still verify the 413 contract and Problem body.
+[checks.negative_data_rejection]
+expected-statuses = ["400", "401", "403", "404", "405", "406", "409", "413", "415", "422", "428", "429", "5xx"]
