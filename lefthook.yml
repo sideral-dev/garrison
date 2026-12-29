@@ -40,6 +40,12 @@ pre-commit:
       glob: ".github/**"
       run: make --no-print-directory workflows-lint
 
+# Validate local commit subjects against Conventional Commits.
+commit-msg:
+  jobs:
+    - name: conventional commit
+      run: scripts/check-conventional-commit.sh --file {1}
+
 # Every check except e2e, the API fuzzer, the kind deploy and the image scan, which stay
 # in CI. It checks the working tree, so uncommitted changes count too.
 pre-push:

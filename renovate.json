@@ -3,7 +3,8 @@
   "description": "Dependency updates. Same policy as AGENTS.md: latest stable, at least 7 days old, pinned exactly; images by tag and digest; actions by commit SHA. No waiting period for the Flutter SDK, the Go toolchain, Chrome for Testing and the packages of the Go, Dart, Flutter and Google teams.",
   "extends": [
     "config:best-practices",
-    ":semanticCommitsDisabled"
+    ":semanticCommits",
+    ":semanticCommitTypeAll(chore)"
   ],
   "ignorePaths": [
     "**/node_modules/**"

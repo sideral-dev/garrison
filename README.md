@@ -30,6 +30,7 @@ Local accounts: `admin` (password) and `alice`/`bob` (OIDC via Authelia), passwo
 
 ## Documentation
 
+- [Contributing](CONTRIBUTING.md) — pull requests, Conventional Commits, local verification
 - [Development](docs/development.md) — prerequisites, common commands, coding-agent tooling
 - [Engineering Guide](docs/engineering.md) — architecture, conventions, testing gates, security, supply chain
 - [Deploying](docs/deploying.md) — containers, Kubernetes, configuration, OIDC, web build, telemetry
