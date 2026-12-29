@@ -238,7 +238,8 @@ ruleset → New branch ruleset**:
 > The `CI` gate job in `.github/workflows/ci.yml` fails if any triggered job fails or is
 > cancelled, and passes only when every triggered job succeeds (and unaffected jobs on
 > scoped PRs are legitimately skipped by `scripts/ci-changes.sh`). Pushes to `main`,
-> weekly schedules, and manual dispatches always run every job.
+> weekly schedules, and manual dispatches always run every non-PR-only job (`Benchmarks
+> against the target branch` runs on pull requests only).
 
 ### Tag ruleset for releases
 

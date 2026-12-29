@@ -12,7 +12,9 @@ risking skipped checks on cross-boundary changes.
   each heavy job (`api`, `backend`, `frontend`, `android`, `e2e`, `load`, `bench`,
   `kubernetes`, `image`).
 - On `push` to `main`, weekly `schedule`, and `workflow_dispatch`, the `changes` job
-  outputs `true` for every job so `main` and scheduled scans always run the full suite.
+  outputs `true` for every job so `main` and scheduled scans always run every
+  non-PR-only job (`bench` runs only on `pull_request` because it compares against a
+  target branch).
 - **Fail-open default:** any unrecognized file, shared build file (`Makefile`, `tools.mk`,
   `.dockerignore`, `.github/workflows/ci.yml`), shared install script, or empty diff sets
   all 9 heavy jobs to `true`. Only explicitly known, scoped paths may leave unrelated
@@ -24,7 +26,11 @@ risking skipped checks on cross-boundary changes.
   - Other `backend/*` → `backend`, `frontend` (`frontend/Dockerfile` builds
     `backend/cmd/web`), `e2e`, `load`, `bench`, `kubernetes` (`k8s-smoke` deploys API and
     web containers), `image`.
-  - `frontend/*` → `frontend`, `android`, `e2e`, `kubernetes` (`k8s-smoke` deploys web).
+  - `frontend/.agents/*`, `frontend/.config/*`, `frontend/ios/*`, `frontend/macos/*`,
+    `frontend/windows/*` → `frontend`.
+  - `frontend/android/*` → `frontend`, `android`.
+  - `frontend/linux/*` → `frontend`, `e2e`.
+  - Other `frontend/*` → `frontend`, `android`, `e2e`, `kubernetes` (`k8s-smoke` deploys web).
   - `.agents/*` → `frontend` (`skills_lint_test.dart` validates `/.agents/skills`).
   - `deploy/k8s/*` → `kubernetes`, `backend` (`architecture_test.go` and `config_test.go`
     enforce Kubernetes manifest parity).
@@ -48,10 +54,15 @@ risking skipped checks on cross-boundary changes.
     (`Secrets and workflows`) and `ci` gate jobs run.
 - **Automated self-test (`scripts/ci-changes-test.sh`):** tests every path category,
   multi-file unioning, cross-boundary triggers, fail-open behavior on unknown files, and
-  drift checks against `.github/workflows/ci.yml` (every job must be listed in `ci.needs`
-  and every referenced `needs.changes.outputs.<key>` must be emitted); invoked from
+  bidirectional drift checks against `.github/workflows/ci.yml` (every job must be listed
+  in `ci.needs`, emitted and referenced `needs.changes.outputs.<key>` keys must match in
+  both directions, and each job must reference its own matching output key); invoked from
   `scripts/repo-policy-check.sh` so `make check-fast`, `make check`, `pre-commit`, and CI
   always verify the classifier.
+- **Maintenance rule for future changes:** whenever a test or build gains a new
+  cross-directory file dependency (for example a backend test reading a file under
+  `frontend/`), update `scripts/ci-changes.sh` and `scripts/ci-changes-test.sh` in the
+  same change.
 
 ### 2. Mandatory jobs and single `CI` gate
 - `security` (`Secrets and workflows`) runs unconditionally on every PR and push.

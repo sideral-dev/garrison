@@ -85,7 +85,23 @@ classify_path() {
       image=true
       ;;
 
-    # Frontend Flutter app, Dockerfile, tools, and tests: also deployed by k8s-smoke.
+    # Frontend agent skills and platform-only directories that do not affect web or
+    # other CI build targets (still verified by frontend unit/policy tests).
+    frontend/.agents/* | frontend/.config/* | \
+      frontend/ios/* | frontend/macos/* | frontend/windows/*)
+      frontend=true
+      ;;
+    frontend/android/*)
+      frontend=true
+      android=true
+      ;;
+    frontend/linux/*)
+      frontend=true
+      e2e=true
+      ;;
+
+    # Shared frontend Flutter code, web assets, Dockerfile, tools, and tests: also
+    # built for Android, tested in e2e, and deployed by k8s-smoke.
     frontend/*)
       frontend=true
       android=true

@@ -77,6 +77,17 @@ assert_jobs "backend loadtest" "backend/loadtest/api.js
 # 7. Frontend Flutter code -> frontend, android, e2e, kubernetes.
 assert_jobs "frontend code" "frontend/lib/ui/features/auth/views/sign_in_screen.dart
 " "frontend android e2e kubernetes"
+assert_jobs "frontend skills" "frontend/.agents/skills/flutter-add-widget-test/SKILL.md
+frontend/.config/dart_skills/lock.json
+" "frontend"
+assert_jobs "frontend ios/macos/windows" "frontend/ios/Runner/Info.plist
+frontend/macos/Runner/Info.plist
+frontend/windows/runner/main.cpp
+" "frontend"
+assert_jobs "frontend android" "frontend/android/app/build.gradle.kts
+" "frontend android"
+assert_jobs "frontend linux" "frontend/linux/CMakeLists.txt
+" "frontend e2e"
 
 # 8. Root agent skills -> frontend (skills_lint_test.dart).
 assert_jobs "root skills" ".agents/skills/add-endpoint/SKILL.md
@@ -176,6 +187,42 @@ if [ -f "$ci_yml" ]; then
       failed=1
     fi
   done
+
+  # Reverse check: every output emitted by ci-changes.sh must be referenced in ci.yml.
+  emitted_keys="$(printf '%s\n' "$out_all" | sed 's/=.*$//' | sort -u)"
+  for key in $emitted_keys; do
+    if ! printf '%s\n' "$referenced_keys" | grep -qx "$key"; then
+      echo "ci-changes-test: FAIL [ci.yml]: emitted output '$key' is never referenced in ci.yml" >&2
+      failed=1
+    fi
+  done
+
+  # Per-job check: each job referencing needs.changes.outputs.<key> must reference its own job ID.
+  mismatched_jobs="$(awk '
+    /^jobs:/ { in_jobs = 1; next }
+    in_jobs && /^[^[:space:]]/ { in_jobs = 0; job = "" }
+    in_jobs && /^  [a-zA-Z0-9_-]+:/ {
+      job = $1
+      sub(/:$/, "", job)
+      next
+    }
+    in_jobs && job != "" && /needs\.changes\.outputs\./ {
+      line = $0
+      while (match(line, /needs\.changes\.outputs\.[a-zA-Z0-9_-]+/)) {
+        key = substr(line, RSTART + 22, RLENGTH - 22)
+        if (key != job) {
+          print job " -> " key
+        }
+        line = substr(line, RSTART + RLENGTH)
+      }
+    }
+  ' "$ci_yml")"
+  if [ -n "$mismatched_jobs" ]; then
+    printf '%s\n' "$mismatched_jobs" | while IFS= read -r mismatch; do
+      echo "ci-changes-test: FAIL [ci.yml]: job output mismatch ($mismatch)" >&2
+    done
+    failed=1
+  fi
 fi
 
 exit "$failed"
