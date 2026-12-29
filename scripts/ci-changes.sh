@@ -50,11 +50,13 @@ print_outputs() {
 classify_path() {
   case "$1" in
     # Docs and editor/repo metadata: only mandatory `security` and `ci` gate jobs run.
-    README.md | AGENTS.md | api/AGENTS.md | backend/AGENTS.md | frontend/AGENTS.md | \
-      deploy/AGENTS.md | docs/* | backend/.agents/* | \
+    README.md | CONTRIBUTING.md | AGENTS.md | api/AGENTS.md | backend/AGENTS.md | \
+      frontend/AGENTS.md | deploy/AGENTS.md | docs/* | backend/.agents/* | \
       .editorconfig | .gitattributes | .gitignore | .mcp.json | lefthook.yml | \
-      .github/workflows/mutation.yml | .github/actionlint.yaml | \
+      .github/pull_request_template.md | .github/workflows/mutation.yml | \
+      .github/workflows/pr-title.yml | .github/actionlint.yaml | \
       scripts/repo-policy-check.sh | scripts/secrets-scan.sh | \
+      scripts/check-conventional-commit.sh | scripts/check-conventional-commit-test.sh | \
       scripts/doctor.sh | scripts/latest-go-module.sh | scripts/trace.sh)
       ;;
 

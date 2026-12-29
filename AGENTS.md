@@ -64,7 +64,8 @@ who opted in; its password is in `deploy/compose/.generated/glitchtip-password`)
   test results or "the operator asked"; those belong in commits and pull requests.
 - The OpenAPI spec changes first; then regenerate; never edit generated code.
 - `make check` must pass before a change is done. The git hooks run `check-fast` on
-  commit for the paths a commit touches and `make check` on push; never skip them
+  commit for the paths a commit touches, validate commit messages against Conventional
+  Commits (`commit-msg`), and run `make check` on push; never skip them
   (`--no-verify`, `LEFTHOOK=0`).
 - A bug fix starts with a failing test that reproduces it.
 - Every error is handled, in both languages: returned or shown as a value where it is
@@ -88,6 +89,25 @@ who opted in; its password is in `deploy/compose/.generated/glitchtip-password`)
   body when tracing is active). Probes (`/healthz`, `/readyz`) and static files served
   from `WEB_DIR` are untraced. Debug a failure with `make trace ID=<trace id>` before
   guessing.
+
+## Commits and pull requests
+
+- Pull requests are **Squash & Merge** only, using the PR title and description. Both
+  local commit subjects (`lefthook.yml` `commit-msg`) and PR titles
+  (`.github/workflows/pr-title.yml`) must follow
+  [Conventional Commits](https://www.conventionalcommits.org/), enforced by
+  `scripts/check-conventional-commit.sh`:
+  - Format: `<type>(<optional scope>)<!>: <description>`
+  - Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`,
+    `ci`, `chore`, `revert`
+  - Recommended lowercase scopes: `api`, `backend`, `frontend`, `deploy`, `k8s`, `ci`,
+    `deps`, `docs`, `scripts`, `release`, or feature names (`auth`, `diagnostics`, etc.)
+  - Breaking changes: append `!` before `:` (e.g. `feat(api)!: remove v1 endpoint`) and
+    describe migration steps in the PR description.
+  - Use imperative, present tense; aim for ~72 characters (enforced max 100); no trailing
+    period or trailing whitespace.
+- Fill out `.github/pull_request_template.md`, explain **why** the change is needed, and
+  list the exact commands run and their results. Keep PRs focused on one logical change.
 
 ## Versions
 
@@ -246,6 +266,8 @@ the relevant folder's `AGENTS.md`.
   `GITHUB_EVENT_BEFORE` and `HEAD~1` in CI), no secret-bearing CLI flags (`Authorization`
   headers, `--pass`/`--password`, `-u user:pass`) in `scripts/*.sh` or `--pass`/`--password`
   in `compose.yaml`, `scripts/ci-changes-test.sh` fail-open CI path-filtering unit tests,
+  `scripts/check-conventional-commit-test.sh` Conventional Commits validator unit tests
+  (shared by `lefthook.yml` `commit-msg` and `.github/workflows/pr-title.yml`),
   and working-tree + history `gitleaks` scanning (`make check-fast`
   scans the working tree; `make check` and CI scan history and working tree).
 

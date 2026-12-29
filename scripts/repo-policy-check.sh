@@ -123,4 +123,11 @@ if [ -x "$root/scripts/ci-changes-test.sh" ]; then
   fi
 fi
 
+# 8. Conventional Commit validator unit tests must pass.
+if [ -x "$root/scripts/check-conventional-commit-test.sh" ]; then
+  if ! "$root/scripts/check-conventional-commit-test.sh"; then
+    failed=1
+  fi
+fi
+
 exit "$failed"

@@ -42,6 +42,7 @@ done
 # 2. Docs and metadata only -> no heavy job triggered (mandatory security + ci still run).
 assert_jobs "docs only" "docs/releasing.md
 README.md
+CONTRIBUTING.md
 AGENTS.md
 backend/AGENTS.md
 frontend/AGENTS.md
@@ -49,8 +50,12 @@ deploy/AGENTS.md
 api/AGENTS.md
 .editorconfig
 .github/actionlint.yaml
+.github/pull_request_template.md
 .github/workflows/mutation.yml
+.github/workflows/pr-title.yml
 scripts/repo-policy-check.sh
+scripts/check-conventional-commit.sh
+scripts/check-conventional-commit-test.sh
 " ""
 
 # 3. OpenAPI spec and Go module/toolchain files -> every job.

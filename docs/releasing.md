@@ -73,9 +73,10 @@ Go to **Repository → Settings → General → Pull Requests**:
 
 - Uncheck **Allow merge commits** (avoids redundant merge commits on `main`).
 - Keep **Allow squash merging** checked, and set **Default commit message** to **Pull
-  request title** (or **Pull request title and description**).
-- Keep **Allow rebase merging** checked (or uncheck it if you want strictly one commit
-  per PR).
+  request title and description** (so every commit on `main` carries the validated
+  Conventional Commit PR title and full PR context).
+- Uncheck **Allow rebase merging** (keeps one CI-verified squash commit per PR and
+  ensures the `PR title` check guarantees Conventional Commits on `main`).
 - Check **Allow auto-merge** (required for Renovate to auto-merge
   `ghcr.io/sideral-dev/garrison/**` digest updates in `deploy/k8s/` once CI passes).
 - Check **Automatically delete head branches**.
@@ -230,8 +231,10 @@ ruleset → New branch ruleset**:
      - Leave **Require branches to be up to date before merging** **unchecked** (avoids
        rebasing and re-running CI across unrelated open PRs; every push to `main` still
        runs the full suite right after merge).
-     - Click **Add checks** and add the single **`CI`** gate job (source: **GitHub
-       Actions**).
+     - Click **Add checks** and add the **`CI`** gate job (source: **GitHub Actions**).
+     - After your first pull request runs, edit `Protect main` and also add **`PR title`**
+       (source: **GitHub Actions**) so non-draft PRs cannot merge without a valid
+       Conventional Commit title.
 5. Click **Create**.
 
 > [!NOTE]
@@ -239,7 +242,9 @@ ruleset → New branch ruleset**:
 > cancelled, and passes only when every triggered job succeeds (and unaffected jobs on
 > scoped PRs are legitimately skipped by `scripts/ci-changes.sh`). Pushes to `main`,
 > weekly schedules, and manual dispatches always run every non-PR-only job (`Benchmarks
-> against the target branch` runs on pull requests only).
+> against the target branch` runs on pull requests only). `PR title`
+> (`.github/workflows/pr-title.yml`) runs only on `pull_request` events, so GitHub's
+> check picker lists it once the first PR triggers it.
 
 ### Tag ruleset for releases
 
@@ -286,10 +291,11 @@ Go to **Repository → Settings → Rulesets → Rulesets → New ruleset → Ne
 The workflows are structured so untrusted fork PRs stay isolated:
 
 - None of the workflows use `pull_request_target` or `workflow_run`; only
-  `.github/workflows/ci.yml` runs on `pull_request`.
-- `ci.yml` runs with `permissions: contents: read`, `persist-credentials: false`,
-  SHA-pinned Actions, and zero secrets (`GARRISON_ANDROID_*` secrets are referenced only
-  in `.github/workflows/release.yml`, which never runs on PRs).
+  `.github/workflows/ci.yml` and `.github/workflows/pr-title.yml` run on `pull_request`.
+- Both `ci.yml` and `pr-title.yml` run with `permissions: contents: read`,
+  `persist-credentials: false`, SHA-pinned Actions, and zero secrets
+  (`GARRISON_ANDROID_*` secrets are referenced only in `.github/workflows/release.yml`,
+  which never runs on PRs).
 - Outside contributors cannot merge PRs or enable GitHub auto-merge; Renovate's
   `automerge` applies only to `ghcr.io/sideral-dev/garrison/**` image updates opened by
   the Renovate app.
