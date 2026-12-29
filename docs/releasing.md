@@ -226,24 +226,20 @@ ruleset → New branch ruleset**:
    - **Require linear history**
    - **Require a pull request before merging** — set **Required approvals** to `0` for a
      solo maintainer who merges after CI, or `1+` for a team.
-   - **Require status checks to pass** — check **Require branches to be up to date before
-     merging**, click **Add checks**, and add the 9 checks from
-     `.github/workflows/ci.yml` that run on `main`:
-     - `API contract`
-     - `Backend`
-     - `Frontend`
-     - `Android build`
-     - `End-to-end and API fuzzing`
-     - `API load test`
-     - `Kubernetes example`
-     - `Container image`
-     - `Secrets and workflows`
+   - **Require status checks to pass**:
+     - Leave **Require branches to be up to date before merging** **unchecked** (avoids
+       rebasing and re-running CI across unrelated open PRs; every push to `main` still
+       runs the full suite right after merge).
+     - Click **Add checks** and add the single **`CI`** gate job (source: **GitHub
+       Actions**).
 5. Click **Create**.
 
 > [!NOTE]
-> `Benchmarks against the target branch` runs only on `pull_request`, so GitHub's check
-> picker lists it after your first pull request runs. Edit the `Protect main` ruleset
-> after your first PR to add it as the 10th required check.
+> The `CI` gate job in `.github/workflows/ci.yml` fails if any triggered job fails or is
+> cancelled, and passes only when every triggered job succeeds (and unaffected jobs on
+> scoped PRs are legitimately skipped by `scripts/ci-changes.sh`). Pushes to `main`,
+> weekly schedules, and manual dispatches always run every non-PR-only job (`Benchmarks
+> against the target branch` runs on pull requests only).
 
 ### Tag ruleset for releases
 

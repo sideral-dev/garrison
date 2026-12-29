@@ -427,16 +427,25 @@ Future<void> _expectFallbackFontsOnDemand(
   }
 
   // Japanese and Arabic: neither is in Roboto.
-  final field = await driver.findElement(const By.cssSelector('input'));
+  final field = await driver.findElement(
+    const By.cssSelector('input:not([type="password"])'),
+  );
   await field.click();
+  // Clicking the semantic <input> sets document.activeElement immediately,
+  // before Flutter processes SemanticsAction.focus and runs
+  // SemanticsTextEditingStrategy.activate() (which attaches the `input`
+  // listener, resets the element to the initial editing state, and finally
+  // applies EditableTextStyle via `style.font`). Waiting for `style.fontFamily`
+  // ensures Flutter is listening before CDP Input.insertText runs.
   await _waitFor(
     () async =>
         await driver.execute(
-          'return document.activeElement?.tagName === "INPUT";',
+          'const el = document.activeElement; '
+          'return el?.tagName === "INPUT" && el.style.fontFamily !== "";',
           [],
         ) ==
         true,
-    'clicking the input did not focus a text field',
+    'clicking the input did not activate text editing',
   );
   // WebDriver `sendKeys` relies on OS keyboard layout mappings, which drop
   // non-ASCII characters in headless Chrome on Linux. CDP `Input.insertText`

@@ -1,6 +1,8 @@
 # Every gate of `make check`, the end-to-end suite, the API fuzzer and the API load
 # test, on every pull request and on main; on pull requests, the benchmarks against the
-# target branch too. Actions are pinned by commit SHA (Renovate updates them).
+# target branch too. Pull requests run only the jobs affected by the changed paths
+# (fail-open via scripts/ci-changes.sh); pushes to main, weekly schedules and manual
+# dispatches run everything. Actions are pinned by commit SHA (Renovate updates them).
 name: CI
 
 on:
@@ -26,8 +28,50 @@ env:
   DASH__SUPPRESS_ANALYTICS: "true"
 
 jobs:
+  changes:
+    name: Changed areas
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      api: ${{ steps.detect.outputs.api }}
+      backend: ${{ steps.detect.outputs.backend }}
+      frontend: ${{ steps.detect.outputs.frontend }}
+      android: ${{ steps.detect.outputs.android }}
+      e2e: ${{ steps.detect.outputs.e2e }}
+      load: ${{ steps.detect.outputs.load }}
+      bench: ${{ steps.detect.outputs.bench }}
+      kubernetes: ${{ steps.detect.outputs.kubernetes }}
+      image: ${{ steps.detect.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Classify changed paths
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -eu
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            out="$(scripts/ci-changes.sh "origin/$BASE_REF" HEAD)"
+          else
+            out="$(scripts/ci-changes.sh --all)"
+          fi
+          printf '%s\n' "$out" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Triggered CI areas ($EVENT_NAME)"
+            echo ""
+            printf '%s\n' "$out" | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   api:
     name: API contract
+    needs: [changes]
+    if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -41,6 +85,10 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .bin
+          key: tools-api-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools.mk', 'backend/go.mod') }}
       - run: make -C api check
       - name: Breaking changes against the target branch
         if: github.event_name == 'pull_request'
@@ -50,6 +98,8 @@ jobs:
 
   backend:
     name: Backend
+    needs: [changes]
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
@@ -62,6 +112,10 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .bin
+          key: tools-backend-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools.mk', 'backend/go.mod') }}
       # Lint, nilaway, dead code, migration lint, tests with the race detector on real
       # Postgres and Valkey (testcontainers), the coverage floor, govulncheck, the age
       # of every pinned module.
@@ -76,6 +130,8 @@ jobs:
 
   frontend:
     name: Frontend
+    needs: [changes]
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
@@ -89,6 +145,15 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .bin
+            ~/.pub-cache
+            frontend/web/fallback-fonts
+          key: flutter-web-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools.mk', 'backend/go.mod') }}-${{ hashFiles('frontend/pubspec.lock', 'frontend/web_fonts.lock') }}
+          restore-keys: |
+            flutter-web-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools.mk', 'backend/go.mod') }}-
       # Installs the pinned Flutter SDK (tools.mk), then the packages exactly as locked.
       - run: make -C frontend install
       # Generated code, pinned versions, format, analysis, translations, dead code, unit
@@ -112,6 +177,8 @@ jobs:
 
   android:
     name: Android build
+    needs: [changes]
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
@@ -123,6 +190,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .bin
+            ~/.pub-cache
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: flutter-android-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools.mk') }}-${{ hashFiles('frontend/pubspec.lock', 'frontend/android/gradle/wrapper/gradle-wrapper.properties', 'frontend/android/gradle/verification-metadata.xml', 'frontend/android/**/*.gradle.kts') }}
+          restore-keys: |
+            flutter-android-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools.mk') }}-
       - run: make -C frontend install
       - run: JAVA_HOME="$JAVA_HOME_17_X64" make -C frontend build-android
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -134,7 +211,14 @@ jobs:
 
   e2e:
     name: End-to-end and API fuzzing
-    needs: [backend, frontend]
+    needs: [changes, backend, frontend]
+    if: >-
+      always() &&
+      !cancelled() &&
+      needs.changes.result == 'success' &&
+      needs.changes.outputs.e2e == 'true' &&
+      (needs.backend.result == 'success' || needs.backend.result == 'skipped') &&
+      (needs.frontend.result == 'success' || needs.frontend.result == 'skipped')
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     permissions:
@@ -146,6 +230,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .bin
+            ~/.pub-cache
+            frontend/web/fallback-fonts
+          key: flutter-e2e-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools.mk') }}-${{ hashFiles('frontend/pubspec.lock', 'frontend/web_fonts.lock') }}
+          restore-keys: |
+            flutter-e2e-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools.mk') }}-
       - run: make -C frontend install
       # To build the Linux desktop app: a C++ toolchain, GTK, libsecret, and WebKitGTK
       # with libsoup (a web view plugin the sign-in package links; the app does not use
@@ -184,7 +277,13 @@ jobs:
 
   load:
     name: API load test
-    needs: [backend]
+    needs: [changes, backend]
+    if: >-
+      always() &&
+      !cancelled() &&
+      needs.changes.result == 'success' &&
+      needs.changes.outputs.load == 'true' &&
+      (needs.backend.result == 'success' || needs.backend.result == 'skipped')
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
@@ -209,7 +308,8 @@ jobs:
 
   bench:
     name: Benchmarks against the target branch
-    if: github.event_name == 'pull_request'
+    needs: [changes]
+    if: github.event_name == 'pull_request' && needs.changes.outputs.bench == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
@@ -227,6 +327,10 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .bin
+          key: tools-bench-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools.mk', 'backend/go.mod') }}
       - name: Benchmarks of the target branch and of this pull request
         env:
           BASE_REF: ${{ github.base_ref }}
@@ -240,6 +344,8 @@ jobs:
 
   kubernetes:
     name: Kubernetes example
+    needs: [changes]
+    if: needs.changes.outputs.kubernetes == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
@@ -252,6 +358,15 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .bin
+            ~/.pub-cache
+            frontend/web/fallback-fonts
+          key: flutter-k8s-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools.mk', 'backend/go.mod') }}-${{ hashFiles('frontend/pubspec.lock', 'frontend/web_fonts.lock') }}
+          restore-keys: |
+            flutter-k8s-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools.mk', 'backend/go.mod') }}-
       # kubeconform, kube-linter, kubescape, Trivy.
       - run: make k8s-check
       # k8s-smoke deploys both the API and web containers; build the web app first.
@@ -267,6 +382,8 @@ jobs:
 
   image:
     name: Container image
+    needs: [changes]
+    if: needs.changes.outputs.image == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
@@ -299,6 +416,10 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .bin
+          key: tools-security-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools.mk', 'backend/go.mod') }}
       - run: make secrets-scan
       - name: Repository policy checks
         env:
@@ -306,3 +427,30 @@ jobs:
         run: scripts/repo-policy-check.sh
       # actionlint and zizmor.
       - run: make workflows-lint
+
+  ci:
+    name: CI
+    needs: [changes, api, backend, frontend, android, e2e, load, bench, kubernetes, image, security]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Verify CI job results
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          SECURITY_RESULT: ${{ needs.security.result }}
+          RESULTS_JSON: ${{ toJSON(needs) }}
+        run: |
+          set -eu
+          if [ "$CHANGES_RESULT" != "success" ] || [ "$SECURITY_RESULT" != "success" ]; then
+            echo "ci: mandatory job did not succeed (changes=$CHANGES_RESULT, security=$SECURITY_RESULT)" >&2
+            exit 1
+          fi
+          failed=$(printf '%s' "$RESULTS_JSON" | jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key): \(.value.result)"')
+          if [ -n "$failed" ]; then
+            echo "ci: one or more jobs did not pass:" >&2
+            printf '%s\n' "$failed" >&2
+            exit 1
+          fi
+          echo "ci: all triggered jobs succeeded"

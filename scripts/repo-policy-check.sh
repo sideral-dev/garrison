@@ -116,4 +116,11 @@ if [ -f "$root/compose.yaml" ]; then
   fi
 fi
 
+# 7. CI path classifier unit tests must pass so no job can be silently skipped on PRs.
+if [ -x "$root/scripts/ci-changes-test.sh" ]; then
+  if ! "$root/scripts/ci-changes-test.sh"; then
+    failed=1
+  fi
+fi
+
 exit "$failed"
