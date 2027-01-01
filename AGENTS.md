@@ -238,12 +238,12 @@ the relevant folder's `AGENTS.md`.
 
 **Automated checks (enforced in `make check-fast`, `make check`, and CI):**
 
-- **Backend (`backend/internal/app/architecture_test.go`, `backend/internal/platform/config/config_test.go`):**
+- **Backend (`backend/tools/architecture`, `backend/internal/app/architecture_test.go`, `backend/internal/platform/config/config_test.go`):**
   Valkey ACL parity (`probe` user, no wildcards, no `+scan`/`+mget`), Postgres bootstrap
-  SQL parity (`roles.sql` vs `deploy/k8s/postgres/configmap.yaml`), no bare or incomplete
-  `http.Client` literals, shared TLS 1.3 + post-quantum `X25519MLKEM768` client policy
+  SQL parity (`roles.sql` vs `deploy/k8s/postgres/configmap.yaml`), typed HTTP client construction checks
+  (`garrisonhttp`), shared TLS 1.3 + post-quantum `X25519MLKEM768` client policy
   via `internal/platform/tlsconfig` (no raw `tls.Config` literals, `CurvePreferences`
-  overrides, or `tlsmlkem=0` flags; `TestTLSConfigUsesSharedPolicy`), `disabled_at IS NULL`
+  overrides, or `tlsmlkem=0` flags, checked by `garrisontls` and `TestTLSConfigUsesSharedPolicy`), `disabled_at IS NULL`
   in SQL queries touching `users` (`FROM`, `JOIN`, `UPDATE`, `DELETE FROM`), no `DoMulti`
   in feature packages (Lua atomicity),
   account security mutations (`disabled_at`, `role`, `password_hash`) requiring

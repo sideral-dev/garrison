@@ -52,7 +52,7 @@ help: ## List the targets
 
 .PHONY: generate
 generate: $(BIN)/.oapi-codegen-$(OAPI_CODEGEN_VERSION) $(BIN)/.sqlc-$(SQLC_VERSION) ## Regenerate code from the OpenAPI spec, the SQL and the config struct
-	@$(OAPI_CODEGEN) -config oapi-codegen.yaml ../api/openapi.yaml
+	@sh tools/generate-api.sh "$(OAPI_CODEGEN)"
 	@$(SQLC) generate
 	@go run ./cmd/envexample > .env.example
 
@@ -121,11 +121,17 @@ migrations-lint: $(BIN)/.squawk-$(SQUAWK_VERSION) | reports ## Flag migrations t
 deps-age: ## Fail when a module of go.mod or a Go tool of tools.mk is younger than 7 days (Go and Google teams aside)
 	@../scripts/go-deps-age.sh
 
+.PHONY: architecture-check
+architecture-check: ## Check typed Go boundaries and exercise the compiled vet driver
+	@go build -o "$(BIN)/garrison-architecture" ./tools/architecture
+	@go vet -vettool="$(BIN)/garrison-architecture" ./...
+	@sh tools/architecture/check.sh "$(BIN)/garrison-architecture"
+
 .PHONY: check-fast
-check-fast: generate-check lint nilaway deadcode migrations-lint test-unit ## Generated-code drift, lint, nilaway, dead code, migration lint, unit tests
+check-fast: generate-check architecture-check lint nilaway deadcode migrations-lint test-unit ## Generated-code drift, lint, nilaway, dead code, migration lint, unit tests
 
 .PHONY: check
-check: generate-check lint nilaway deadcode migrations-lint test vuln deps-age ## Everything that gates a backend change
+check: generate-check architecture-check lint nilaway deadcode migrations-lint test vuln deps-age ## Everything that gates a backend change
 	@go mod verify >/dev/null
 
 .PHONY: bench

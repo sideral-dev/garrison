@@ -17,7 +17,7 @@ pre-commit:
       root: backend/
       run: ../.bin/golangci-lint fmt --diff {staged_files}
     # The spec is an input of the generated server.
-    - name: backend generated code, lint, nilaway, dead code, migrations, unit tests
+    - name: backend generated code, architecture, lint, nilaway, dead code, migrations, unit tests
       glob:
         - "api/openapi.yaml"
         - "backend/**"

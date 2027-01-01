@@ -182,6 +182,7 @@ if [ -x "$root/scripts/check-conventional-commit-test.sh" ]; then
 fi
 
 if [ -f "$root/backend/Makefile" ] || [ "$root" = "$(dirname "$scripts")" ]; then
+  sh "$scripts/architecture-wiring.sh" "$root" || failed=1
   sh "$scripts/repo-policy-test.sh" || failed=1
 fi
 

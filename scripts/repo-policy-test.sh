@@ -4,7 +4,10 @@ set -eu
 scripts=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/docs/plans"
+mkdir -p "$tmp/backend" "$tmp/.github/workflows" "$tmp/docs/plans"
+cp "$scripts/../Makefile" "$scripts/../lefthook.yml" "$tmp/"
+cp "$scripts/../.github/workflows/ci.yml" "$tmp/.github/workflows/"
+cp "$scripts/../backend/Makefile" "$tmp/backend/"
 expect_failure() {
   reason=$1
   shift
@@ -13,6 +16,18 @@ expect_failure() {
     exit 1
   fi
 }
+sh "$scripts/architecture-wiring.sh" "$tmp"
+for target in check-fast check; do
+  sed "/^$target:/s/ architecture-check//" "$scripts/../backend/Makefile" >"$tmp/backend/Makefile"
+  expect_failure "backend $target must require" sh "$scripts/architecture-wiring.sh" "$tmp"
+done
+sed '/go vet -vettool=/d' "$scripts/../backend/Makefile" >"$tmp/backend/Makefile"
+expect_failure "architecture-check must run" sh "$scripts/architecture-wiring.sh" "$tmp"
+cp "$scripts/../backend/Makefile" "$tmp/backend/"
+sed '/- run: make -C backend check$/d' "$scripts/../.github/workflows/ci.yml" >"$tmp/.github/workflows/ci.yml"
+expect_failure "backend CI" sh "$scripts/architecture-wiring.sh" "$tmp"
+
+rm "$tmp/backend/Makefile"
 cd "$tmp"
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GITHUB_BASE_REF GITHUB_EVENT_BEFORE CI
 git init -q -b main

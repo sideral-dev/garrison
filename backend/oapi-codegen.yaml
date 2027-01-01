@@ -1,6 +1,6 @@
 # Generates internal/gen/api from ../api/openapi.yaml. Run with `make generate`.
 package: api
-output: internal/gen/api/api.gen.go
+# Output is written by tools/generate-api.sh.
 generate:
   std-http-server: true
   strict-server: true

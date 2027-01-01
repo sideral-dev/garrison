@@ -38,6 +38,7 @@ This document summarizes the architecture, conventions, security posture, testin
   - Time is injected via a `clock.Clock` interface (direct `time.Now` calls are forbidden except for OS socket deadlines).
   - All configuration is read once through `internal/platform/config` from environment variables.
   - Secrets are wrapped in `secret.Value` and only unwrapped at point of use.
+- **Go architecture** — `make -C backend architecture-check` runs the repository vet driver on compiled packages including generated production callers. It checks HTTP constructor identity and TLS fields using compiler types. Tests supply their own transports. Keep runtime negotiation tests and the syntax fallback for files outside the current build. Both backend gates run the driver and its regression fixtures.
 - **Concurrency & outbound I/O**: No bare `http.Client{}` instances; outbound calls use dedicated constructors with explicit timeouts, transport limits, and redirect/proxy rules. Mutexes are never held across network I/O; concurrent fetches are coalesced. Bounded lifetimes use `errgroup`/`WaitGroup` rather than manual error channels.
 - **Database discipline**:
   - Forward-only `goose` migrations checked by `squawk` for lock safety and expand/contract compatibility with running versions.
