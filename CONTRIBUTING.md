@@ -14,8 +14,8 @@ against the repository's quality gates.
    make doctor
    make setup
    ```
-4. For new features, write a design plan in `docs/plans/YYYY-MM-DD-<slug>.md` before
-   writing code (past plans are immutable).
+4. For new features, write a design plan in `docs/plans/NNNNN-<slug>.md` before
+   writing code. Increment the highest five-digit ID by one. Past plans are immutable.
 5. Run `make check-fast` as you work and `make check` before opening a pull request
    (plus `make e2e` for user-visible, web, sign-in, API contract, or `compose.yaml`
    changes).

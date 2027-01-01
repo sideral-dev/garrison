@@ -185,7 +185,7 @@ Every gate follows the rule: **fix the code, never weaken the gate**.
 
 - **Single source of truth for rules**: *"A rule a tool can check gets a check."* Lint rules, architecture tests, and policy scripts enforce conventions automatically; prose covers only what tooling cannot see.
 - **Operator approval gates**: Lowering coverage floors, raising size/performance budgets, relaxing linters, adding scanner exceptions, widening web CSP origins, adding new third-party publishers, or modifying dependency cooldown lists all require explicit approval.
-- **Immutable design plans**: Agreed features are documented in `docs/plans/YYYY-MM-DD-<slug>.md` before implementation. Plans describe the design (not progress logs) and committed historical plans cannot be edited or deleted — `scripts/repo-policy-check.sh` enforces this.
+- **Immutable design plans**: Agreed features are documented in `docs/plans/NNNNN-<slug>.md` before implementation. Assign consecutive five-digit IDs starting at `00001`. Plans describe the design (not progress logs) and committed historical plans cannot be edited or deleted — `scripts/repo-policy-check.sh` enforces this.
 - **Git hygiene**:
   - Parallel, path-filtered `pre-commit` hooks (`lefthook`) run secret scanning, `check-fast`, policy checks, and workflow linting; `commit-msg` enforces Conventional Commits via `scripts/check-conventional-commit.sh` (mirrored on PR titles by `.github/workflows/pr-title.yml`); `pre-push` runs the full `make check`. Hooks are never bypassed.
   - `.editorconfig` standardizes UTF-8, LF line endings, final newlines, and indentation.

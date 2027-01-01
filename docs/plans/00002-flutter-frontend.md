@@ -1,12 +1,12 @@
 # Plan: Flutter frontend
 
 The app in `frontend/` is one Flutter codebase for iOS, Android, web, macOS, Windows and
-Linux. The API, its contract and the local services are as `2026-12-14-bootstrap.md`
+Linux. The API, its contract and the local services are as `00001-bootstrap.md`
 describes them, and this plan follows that plan's security, performance and automation
 rules. Which server the app talks to, and the consent for its traces and error reports,
-are in `2026-12-21-server-choice-and-diagnostics.md`; what an error report holds is in
-`2026-12-21-crash-reporting.md`; the speed checks are in
-`2026-12-21-performance-baseline.md`.
+are in `00005-server-choice-and-diagnostics.md`; what an error report holds is in
+`00003-crash-reporting.md`; the speed checks are in
+`00004-performance-baseline.md`.
 
 ## 1. Decisions
 
@@ -21,7 +21,7 @@ are in `2026-12-21-server-choice-and-diagnostics.md`; what an error report holds
 | API types | Generated from `api/openapi.yaml` by `tool/generate_api.dart` into `lib/data/services/api/api_models.g.dart`. The generator stops on a schema it does not understand |
 | Translations | `flutter_localizations` and `intl` with ARB files (`gen-l10n`), English and European Portuguese |
 | Session | Web: the HttpOnly cookie. Everywhere else: a bearer token in the OS keystore (`flutter_secure_storage`) |
-| Single sign-on | Web: the page goes to the provider and comes back. iOS, Android and macOS: a browser session of the system that returns the answer to the app that opened it (`flutter_web_auth_2`). Windows and Linux: the system browser and the app's listener on the loopback interface. Then a PKCE code exchange (`2026-12-22-native-sign-in.md`) |
+| Single sign-on | Web: the page goes to the provider and comes back. iOS, Android and macOS: a browser session of the system that returns the answer to the app that opened it (`flutter_web_auth_2`). Windows and Linux: the system browser and the app's listener on the loopback interface. Then a PKCE code exchange (`00006-native-sign-in.md`) |
 | Web compiler | WebAssembly (`flutter build web --wasm`) with the JavaScript build as fallback. Flutter's loader picks: Chrome and Edge get WebAssembly, every other browser JavaScript |
 | Errors | Expected failures are values (`Result`). Everything else ends in one reporter, fed by three hooks that together see every uncaught error |
 | Telemetry | W3C `traceparent` on every request; spans exported over OTLP/HTTP JSON by a small exporter in the repo, on every platform |
@@ -95,7 +95,7 @@ A feature never imports another feature. A view never imports a service.
   does not sign the person out: the token already read stays in use for that run.
 - Single sign-on outside the web: a random 32-byte verifier, its SHA-256 as
   `codeChallenge`, and the system's browser, never a web view inside the app. How the
-  code comes back is in `2026-12-22-native-sign-in.md`: a browser session that answers
+  code comes back is in `00006-native-sign-in.md`: a browser session that answers
   only the app that opened it on Android, iOS and macOS, a listener on the loopback
   interface on Linux and Windows. An answer is accepted once, for the newest attempt and
   for the server it was started with. The button stays usable, so a person who closed
@@ -151,7 +151,7 @@ A feature never imports another feature. A view never imports a service.
   (asynchronous errors on iOS, Android and desktop) and a guarded zone around the whole
   app (the same on the web, where the engine has no `PlatformDispatcher.onError`). It
   writes to the device's log in every build and sends the error to GlitchTip
-  (`2026-12-21-crash-reporting.md`).
+  (`00003-crash-reporting.md`).
 - A second analysis pass (`dart_code_linter`) forbids the ways around the compiler:
   `!`, `dynamic`, `late` without a value, an async function passed where nobody awaits
   it, `throw` inside `catch`.

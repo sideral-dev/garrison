@@ -3,7 +3,7 @@
 Outside the web, single sign-on ends with the browser handing a one-time code back to
 the app. This plan replaces how that hand-over happens, so that the code reaches the app
 that asked for it, and so that Linux and Windows can use single sign-on too. It changes
-section 3 of `2026-12-19-flutter-frontend.md`.
+section 3 of `00002-flutter-frontend.md`.
 
 ## 1. The problem
 

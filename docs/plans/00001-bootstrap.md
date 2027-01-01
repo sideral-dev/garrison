@@ -6,7 +6,7 @@ Bootstrap only. Deliverables:
 
 - `backend/`: Go API with auth (password and OIDC), Postgres, Valkey, OpenTelemetry.
 - `frontend/`: Flutter app for iOS, Android, web, macOS, Windows and Linux. Its design
-  is in `2026-12-19-flutter-frontend.md`; this plan covers how it fits the repo.
+  is in `00002-flutter-frontend.md`; this plan covers how it fits the repo.
 - `api/openapi.yaml`: the contract both sides generate from.
 - Local development on Docker or Podman.
 - Example Kubernetes manifests, portable, fully hardened.
@@ -261,7 +261,7 @@ Routes of a disabled method return 404.
 - Native and desktop OIDC: the system's browser, then a redirect to
   `dev.sideral.garrison:/auth/callback`, or to the app's listener on `127.0.0.1` when the
   app names a port, with a single-use 60-second code bound to a verifier the app
-  generated, then `/session/exchange` (`2026-12-22-native-sign-in.md`).
+  generated, then `/session/exchange` (`00006-native-sign-in.md`).
 - Rate limits: login per username and per IP; API per session or IP. OIDC start and the
   code exchange count as sign-in attempts. Keys are hashes, so Valkey holds no username
   or address.
@@ -398,7 +398,7 @@ agent:
 
 `frontend/` is one Flutter app for iOS, Android, web, macOS, Windows and Linux. Its
 design (layers, routing, API client, session, translations, telemetry, platforms, gates,
-agent tooling) is in `2026-12-19-flutter-frontend.md`. What the rest of this plan relies
+agent tooling) is in `00002-flutter-frontend.md`. What the rest of this plan relies
 on:
 
 - The Flutter SDK is a pinned tool like the Go tools: version and commit in `tools.mk`,
@@ -703,7 +703,7 @@ Each step ends with its check passing before the next starts.
 6. Backend gates, modern Go and image. Check: `make check` passes; every hand-written Go
    file follows the guidelines `make -C backend modern-go` lists; the image runs as
    non-root with a read-only root filesystem and signs a user in.
-7. Frontend, in the order of `2026-12-19-flutter-frontend.md`: pinned SDK and official
+7. Frontend, in the order of `00002-flutter-frontend.md`: pinned SDK and official
    agent tooling, then the app with its tests and gates. Check: `make -C frontend
    check` passes; sign-in works on web and Android in both languages; a request held
    for four seconds shows the slow-connection notice, which goes away when the response
@@ -721,8 +721,8 @@ Each step ends with its check passing before the next starts.
   check and the Renovate config against the real repository.
 - `podman compose` is supported by the Makefile but not tried on this machine.
 - What the frontend leaves uncovered is listed in section 11 of
-  `2026-12-19-flutter-frontend.md`.
-- Crash reporting has its own plan, `2026-12-21-crash-reporting.md`.
+  `00002-flutter-frontend.md`.
+- Crash reporting has its own plan, `00003-crash-reporting.md`.
 - Left for later plans, with the tools already chosen by the operator:
   - Release pipeline: fastlane for iOS and Android store builds; cosign to sign container
     images and attach the SBOM; a container registry; desktop installers and signing.

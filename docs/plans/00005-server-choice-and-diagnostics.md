@@ -2,8 +2,8 @@
 
 garrison is self-hosted: one build of the app must work with any server, and the app must
 send nothing about its use unless the person signed in has said yes. This plan changes
-`2026-12-19-flutter-frontend.md` (configuration, telemetry) and
-`2026-12-21-crash-reporting.md` (where reports go).
+`00002-flutter-frontend.md` (configuration, telemetry) and
+`00003-crash-reporting.md` (where reports go).
 
 ## 1. Which server the app talks to
 
