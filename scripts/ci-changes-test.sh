@@ -75,6 +75,15 @@ api/testdata/violations.yaml
 assert_jobs "backend code" "backend/internal/feature/auth/service.go
 " "backend frontend e2e load bench kubernetes image"
 
+for path in backend/tools/architecture/main.go backend/tools/architecture/testdata/src/good/good.go backend/Makefile; do
+  assert_jobs "$path" "$path
+" "backend frontend e2e load bench kubernetes image"
+done
+for path in tools.mk .github/workflows/ci.yml; do
+  assert_jobs "$path" "$path
+" "$all_jobs"
+done
+
 # 6. Backend loadtest only -> load only.
 assert_jobs "backend loadtest" "backend/loadtest/api.js
 " "load"

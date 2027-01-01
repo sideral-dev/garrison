@@ -6,6 +6,7 @@ Go API. Module `github.com/sideral-dev/garrison/backend`.
 
 | Path | Holds | May import |
 |---|---|---|
+| `tools/architecture` | Build-time vet driver and analyzer fixtures | Go standard library, `golang.org/x/tools` |
 | `cmd/api` | `main`: flags, signals, wiring calls. No logic | `internal/app`, `internal/platform` |
 | `cmd/envexample` | Generates `.env.example` from `config.Config` tags | `internal/platform/config` |
 | `cmd/web` | Static web server for the distroless `garrison-web` image | `internal/platform` |
@@ -29,8 +30,9 @@ The import rules are enforced by `depguard` in `.golangci.yml`.
 | Command | Does |
 |---|---|
 | `make generate` | Regenerates `internal/gen` and `.env.example` |
-| `make check-fast` | Generated-code drift, lint, nilaway, dead code, migration lint, unit tests (seconds). The pre-commit hook runs it |
-| `make check` | Generated-code drift, lint, nilaway, dead code, migration lint, every test with the coverage floor, govulncheck, the age of every pinned module |
+| `make architecture-check` | Build the vet driver, analyze the module and check its diagnostics against fixtures |
+| `make check-fast` | Generated-code drift, architecture checks, lint, nilaway, dead code, migration lint, unit tests (seconds). The pre-commit hook runs it |
+| `make check` | Generated-code drift, architecture checks, lint, nilaway, dead code, migration lint, every test with the coverage floor, govulncheck, the age of every pinned module |
 | `make deps-age` | Fails on a module of `go.mod`, or a Go tool of `tools.mk`, younger than 7 days, unless it is a module of the Go or Google teams |
 | `make fuzz` | Runs every `Fuzz...` target for `FUZZTIME` (default 20s) each |
 | `make mutation` | Mutation testing with gremlins (slow; not part of `check`) |
@@ -90,10 +92,15 @@ The import rules are enforced by `depguard` in `.golangci.yml`.
   `clock.System{}` or `time.Time{}` (`TestSocketDeadlinesUseSystemClock`).
 - Every outbound call takes the request `context.Context`; it carries the deadline. Never
   construct a bare `http.Client{}`: outbound clients live only in dedicated constructors
-  with explicit timeout, transport, proxy and redirect rules (`TestNoBareHTTPClients`).
+  with explicit timeout, transport, proxy and redirect rules (`garrisonhttp`).
   Outbound TLS configurations come only from `internal/platform/tlsconfig` (TLS 1.3
   minimum, Go default post-quantum-first `X25519MLKEM768` curve preferences;
-  `TestTLSConfigUsesSharedPolicy`).
+  `garrisontls`). Supply `api.WithHTTPClient` to the generated client.
+- For enforceable Go architecture rules use `go/analysis` with `go/ast` and `go/types`
+  for semantic checks. Register the rule in `tools/architecture`, add positive and
+  negative fixtures and verify the compiled driver. Check runtime-only behavior
+  such as SDK transport use and negotiated TLS in tests. Static types cannot prove
+  which concrete implementation an injected interface will use.
 - Never hold a `sync.Mutex` across network I/O; coalesce concurrent fetches (e.g. OIDC
   discovery, `/readyz`) through `internal/platform/coalesce` so each caller still honors
   its own `context.Context` cancellation.

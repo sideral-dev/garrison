@@ -539,9 +539,8 @@ func NewClient(server string, opts ...ClientOption) (*Client, error) {
 	if !strings.HasSuffix(client.Server, "/") {
 		client.Server += "/"
 	}
-	// create httpClient, if not already present
 	if client.Client == nil {
-		client.Client = &http.Client{}
+		return nil, errors.New("api: supply WithHTTPClient")
 	}
 	return &client, nil
 }

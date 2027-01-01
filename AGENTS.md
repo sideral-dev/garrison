@@ -51,10 +51,11 @@ who opted in; its password is in `deploy/compose/.generated/glitchtip-password`)
 
 - Keep `README.md` clean and concise (overview, quick start, and links to `docs/`). Put detailed guides, commands, deployment steps, and conventions in `docs/`, linked from `README.md`.
 - Once a feature or request is agreed with the operator, write a new plan to
-  `docs/plans/<YYYY-MM-DD>-<slug>.md` before writing code. Implement from it.
-- Past plans are immutable: never edit, rename or delete any earlier dated plan file in
+  `docs/plans/NNNNN-<slug>.md` before writing code. Use the next unused five-digit
+  number after the highest existing plan, starting at 00001, with no gaps or duplicate IDs. Implement from it.
+- Past plans are immutable: never edit, rename or delete any earlier numbered plan file in
   `docs/plans/` (whether committed or uncommitted) for a new feature, follow-up request
-  or design change — write a new dated plan file instead. Only edit the single new plan
+  or design change — write a new numbered plan file instead. Only edit the single new plan
   file created for the current task while that task is being drafted or implemented, or
   edit an earlier plan when the operator explicitly names that specific file.
   `scripts/repo-policy-check.sh` enforces committed-plan immutability and forbids
@@ -208,7 +209,7 @@ usage statistics, no update checks, no vendor crash reports.
 - Before relying on what a library does at a boundary (what it throws, what it sends,
   what it loads at run time or downloads at build time), read its source in the module
   or package cache. Documentation leaves these out.
-- Speed is checked like correctness (`docs/plans/2026-12-21-performance-baseline.md`).
+- Speed is checked like correctness (`docs/plans/00004-performance-baseline.md`).
   After implementing a feature, or changing code every request runs through, run
   `make -C backend bench-compare` and `make load-test`, on a machine doing nothing else,
   and state the result in your report. After a change to the app's start-up, navigation
@@ -237,12 +238,12 @@ the relevant folder's `AGENTS.md`.
 
 **Automated checks (enforced in `make check-fast`, `make check`, and CI):**
 
-- **Backend (`backend/internal/app/architecture_test.go`, `backend/internal/platform/config/config_test.go`):**
+- **Backend (`backend/tools/architecture`, `backend/internal/app/architecture_test.go`, `backend/internal/platform/config/config_test.go`):**
   Valkey ACL parity (`probe` user, no wildcards, no `+scan`/`+mget`), Postgres bootstrap
-  SQL parity (`roles.sql` vs `deploy/k8s/postgres/configmap.yaml`), no bare or incomplete
-  `http.Client` literals, shared TLS 1.3 + post-quantum `X25519MLKEM768` client policy
+  SQL parity (`roles.sql` vs `deploy/k8s/postgres/configmap.yaml`), typed HTTP client construction checks
+  (`garrisonhttp`), shared TLS 1.3 + post-quantum `X25519MLKEM768` client policy
   via `internal/platform/tlsconfig` (no raw `tls.Config` literals, `CurvePreferences`
-  overrides, or `tlsmlkem=0` flags; `TestTLSConfigUsesSharedPolicy`), `disabled_at IS NULL`
+  overrides, or `tlsmlkem=0` flags, checked by `garrisontls` and `TestTLSConfigUsesSharedPolicy`), `disabled_at IS NULL`
   in SQL queries touching `users` (`FROM`, `JOIN`, `UPDATE`, `DELETE FROM`), no `DoMulti`
   in feature packages (Lua atomicity),
   account security mutations (`disabled_at`, `role`, `password_hash`) requiring
@@ -261,7 +262,7 @@ the relevant folder's `AGENTS.md`.
   platform manifest/CSP/pin checks.
 - **Repository (`scripts/repo-policy-check.sh`, `scripts/secrets-scan.sh`):** individual
   `.generated/` file mounts, `ca.key` mode `0600` (script and live file), pinned GitHub
-  raw URLs, plan naming and no `Status:`/`Date:` headers (case-insensitive, including
+  raw URLs, sequential five-digit plan IDs and no `Status:`/`Date:` headers (case-insensitive, including
   Markdown heading/bold/list markers), committed-plan immutability (including
   `GITHUB_EVENT_BEFORE` and `HEAD~1` in CI), no secret-bearing CLI flags (`Authorization`
   headers, `--pass`/`--password`, `-u user:pass`) in `scripts/*.sh` or `--pass`/`--password`

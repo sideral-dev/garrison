@@ -69,7 +69,7 @@ Makefile, so the result does not depend on who runs it.
 
 ## 4. The app
 
-The web build has size budgets and a start-up budget (`2026-12-19-flutter-frontend.md`).
+The web build has size budgets and a start-up budget (`00002-flutter-frontend.md`).
 Android and the desktop get the same three measures:
 
 | Measure | How | Budget |

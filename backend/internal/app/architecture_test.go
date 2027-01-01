@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"go/ast"
+	"go/build"
 	"go/parser"
 	"go/token"
 	"io/fs"
@@ -190,6 +191,18 @@ func TestSQLQueriesFilterDisabledUsers(t *testing.T) {
 	}
 }
 
+// The vet driver resolves these types in compiled packages. Keep the syntax
+// fallback for files excluded by build constraints on this host.
+func excludedFromBuild(t *testing.T, rel string) bool {
+	t.Helper()
+	dir, file := filepath.Split(filepath.Join(repoRoot(t), "backend", rel))
+	matches, err := build.Default.MatchFile(dir, file)
+	if err != nil {
+		t.Fatalf("match build constraints for %s: %v", rel, err)
+	}
+	return !matches
+}
+
 // Rule (backend/AGENTS.md): Outbound HTTP clients must be built only in approved
 // constructors with explicit Timeout or Transport configuration — never bare `http.Client{}`.
 func TestNoBareHTTPClients(t *testing.T) {
@@ -200,6 +213,9 @@ func TestNoBareHTTPClients(t *testing.T) {
 		"internal/feature/diagnostics/forward.go",
 	}
 	walkBackendGo(t, func(relPath, _ string, file *ast.File) {
+		if !excludedFromBuild(t, relPath) {
+			return
+		}
 		ast.Inspect(file, func(node ast.Node) bool {
 			lit, ok := node.(*ast.CompositeLit)
 			if !ok {
@@ -545,7 +561,7 @@ func TestTLSConfigUsesSharedPolicy(t *testing.T) {
 	t.Parallel()
 
 	walkBackendGo(t, func(relPath, _ string, file *ast.File) {
-		if strings.HasPrefix(relPath, "internal/platform/tlsconfig/") {
+		if strings.HasPrefix(relPath, "internal/platform/tlsconfig/") || !excludedFromBuild(t, relPath) {
 			return
 		}
 		for _, problem := range tlsPolicyViolations(file) {

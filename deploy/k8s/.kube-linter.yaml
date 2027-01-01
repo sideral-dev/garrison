@@ -5,7 +5,7 @@ checks:
   addAllBuiltIn: true
   exclude:
     # Agreed design: every setting, secrets included, reaches the app as an environment
-    # variable (docs/plans/2026-12-14-bootstrap.md, section 2).
+    # variable (docs/plans/00001-bootstrap.md, section 2).
     - read-secret-from-env-var
     # Postgres and Valkey here are single-instance examples; the API runs two replicas
     # spread across nodes. Production sizing is the operator's.

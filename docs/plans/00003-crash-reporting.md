@@ -3,8 +3,8 @@
 The app reports the errors nobody caught to GlitchTip, a self-hosted server that speaks
 Sentry's protocol. A report is built by Sentry's Dart SDK, leaves the app only when the
 signed-in person has opted in, and travels through the API.
-`2026-12-19-flutter-frontend.md` section 6 describes where those errors are caught;
-`2026-12-21-server-choice-and-diagnostics.md` section 3 describes the consent and the
+`00002-flutter-frontend.md` section 6 describes where those errors are caught;
+`00005-server-choice-and-diagnostics.md` section 3 describes the consent and the
 relay; this plan covers what a report is and where it ends.
 
 ## 1. Decisions
